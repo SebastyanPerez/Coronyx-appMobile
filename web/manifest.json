@@ -1,11 +1,11 @@
 {
-    "name": "PECOX · Piloto El Porvenir",
+    "name": "PECOX · Red de Estaciones Inteligentes",
     "short_name": "PECOX",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#F8F9FF",
     "theme_color": "#006C49",
-    "description": "Sistema inteligente de reciclaje y gestión del conocimiento PECOX conectado mediante QR.",
+    "description": "Sistema inteligente de reciclaje y gestión del conocimiento PECOX conectado mediante QR y GPS en tiempo real.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

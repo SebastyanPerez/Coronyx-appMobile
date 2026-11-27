@@ -1,6 +1,7 @@
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../core/router/app_routes.dart';
+import '../../../core/state/pecox_state.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/gc_bottom_nav.dart';
@@ -15,6 +16,7 @@ class Gc01CenterScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final state = PecoxScope.of(context);
     return Scaffold(
       backgroundColor: AppColors.white,
       body: Column(
@@ -26,15 +28,18 @@ class Gc01CenterScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('ESPACIO DEL EQUIPO', style: AppTypography.pageEyebrow),
-                  const SizedBox(height: 12),
                   Text(
-                    'Conocimiento que se comparte',
+                    'SESIÓN ACTIVA · ${state.roleDisplayBadge} (${state.teamUserArea.toUpperCase()})',
+                    style: AppTypography.pageEyebrow,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Hola, ${state.teamUserName}',
                     style: AppTypography.pageTitle,
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 6),
                   Text(
-                    'Guías y experiencias para operar mejor.',
+                    'Centro de Gestión del Conocimiento · Guías y experiencias operativas.',
                     style: AppTypography.pageSubtitle,
                   ),
                   const SizedBox(height: 12),
@@ -200,12 +205,12 @@ class Gc02SheetScreen extends StatelessWidget {
                   const GcInfoBox(
                     title: 'Revisa los límites de la estación',
                     body:
-                        'El tamaño y el estado del material deben cumplir la ficha vigente del piloto.',
+                        'El tamaño y el estado del material deben cumplir la ficha técnica vigente.',
                   ),
                   const SizedBox(height: 12),
                   const GcInfoBox(
                     title: 'Trazabilidad',
-                    body: 'Fuente: criterios del piloto PECOX\n'
+                    body: 'Fuente: estándar operativo PECOX\n'
                         'Categoría: materiales y calidad\n'
                         'Estado anterior: versión 1.1 reemplazada',
                   ),
@@ -328,11 +333,24 @@ class Gc03RegisterExperienceScreen extends StatelessWidget {
                         ? 'Aprobar y publicar'
                         : 'Enviar a revisión',
                     isPrimary: true,
-                    onPressed: () => Navigator.of(context).pushNamed(
-                      isReviewMode
-                          ? AppRoutes.gcStateLesson
-                          : AppRoutes.gcStatePending,
-                    ),
+                    onPressed: () {
+                      final state = PecoxScope.of(context);
+                      if (isReviewMode && !state.canApprovePublication) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Rol actual (${state.teamUserRole.toUpperCase()}): Solo una Revisora o Admin TI puede aprobar publicaciones.',
+                            ),
+                          ),
+                        );
+                        return;
+                      }
+                      Navigator.of(context).pushNamed(
+                        isReviewMode
+                            ? AppRoutes.gcStateLesson
+                            : AppRoutes.gcStatePending,
+                      );
+                    },
                   ),
                   const SizedBox(height: 12),
                   GcPillButton(
@@ -468,15 +486,24 @@ class Gc04KnowledgeMapScreen extends StatelessWidget {
 class Gc05UsersPermissionsScreen extends StatelessWidget {
   const Gc05UsersPermissionsScreen({
     super.key,
-    this.rosaRole = 'COLABORADORA · MANTENIMIENTO',
-    this.rosaDetail = 'Consulta interna y registro de experiencias',
+    this.rosaRole,
+    this.rosaDetail,
   });
 
-  final String rosaRole;
-  final String rosaDetail;
+  final String? rosaRole;
+  final String? rosaDetail;
 
   @override
   Widget build(BuildContext context) {
+    final state = PecoxScope.of(context);
+    final effectiveRosaRole = rosaRole ??
+        (state.rosaIsReviewer
+            ? 'REVISORA · MANTENIMIENTO'
+            : 'COLABORADORA · MANTENIMIENTO');
+    final effectiveRosaDetail = rosaDetail ??
+        (state.rosaIsReviewer
+            ? 'Consulta, revisión y aprobación en su área'
+            : 'Consulta interna y registro de experiencias');
     return Scaffold(
       backgroundColor: AppColors.white,
       body: Column(
@@ -496,7 +523,7 @@ class Gc05UsersPermissionsScreen extends StatelessWidget {
                   Text('Permisos por función', style: AppTypography.pageTitle),
                   const SizedBox(height: 12),
                   Text(
-                    'Diego Paredes · administración de accesos',
+                    'Sesión activa: ${state.teamUserName} (${state.teamUserRole.toUpperCase()})',
                     style: AppTypography.pageSubtitle,
                   ),
                   const SizedBox(height: 12),
@@ -514,9 +541,9 @@ class Gc05UsersPermissionsScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   GcKnowledgeCard(
-                    tipo: rosaRole,
+                    tipo: effectiveRosaRole,
                     titulo: 'Rosa Huamán',
-                    detalle: rosaDetail,
+                    detalle: effectiveRosaDetail,
                     iconAsset: 'assets/icons/icon_shield.svg',
                     onTap: () => Navigator.of(context).pushNamed(
                       AppRoutes.gcStatePermissions,
@@ -562,7 +589,7 @@ class Gc06IndicatorsReportsScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('PILOTO EL PORVENIR', style: AppTypography.pageEyebrow),
+                  Text('RED OPERATIVA PECOX', style: AppTypography.pageEyebrow),
                   const SizedBox(height: 10),
                   Text('Aprender para mejorar', style: AppTypography.pageTitle),
                   const SizedBox(height: 10),

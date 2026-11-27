@@ -19,7 +19,7 @@ class _OnboardingSlide {
   final String subtitle;
 }
 
-/// 00b Onboarding rápido de 3 pasos para vecinos de El Porvenir.
+/// 00b Onboarding rápido de 3 pasos para usuarios PECOX.
 class P00OnboardingScreen extends StatefulWidget {
   const P00OnboardingScreen({super.key});
 
@@ -37,7 +37,7 @@ class _P00OnboardingScreenState extends State<P00OnboardingScreen> {
       eyebrow: 'PASO 1 DE 3',
       title: 'Ubica la estación PECOX',
       subtitle:
-          'Consulta en el mapa las estaciones activas en El Porvenir y verifica su estado en tiempo real.',
+          'Detecta tu ubicación GPS en tiempo real y consulta en el mapa las estaciones activas cerca de ti.',
     ),
     _OnboardingSlide(
       icon: Icons.local_drink_rounded,

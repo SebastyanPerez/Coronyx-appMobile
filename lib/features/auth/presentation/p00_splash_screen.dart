@@ -94,7 +94,7 @@ class _P00SplashScreenState extends State<P00SplashScreen>
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Reciclaje inteligente · El Porvenir',
+                        'Red de Estaciones Inteligentes',
                         style: GoogleFonts.inter(
                           fontSize: 14,
                           fontWeight: FontWeight.w500,

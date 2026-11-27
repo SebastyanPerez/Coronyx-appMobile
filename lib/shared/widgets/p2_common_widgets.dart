@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/router/app_routes.dart';
@@ -70,31 +69,7 @@ class P2Header extends StatelessWidget {
             ),
             if (trailing != null) ...[
               trailing!,
-              const SizedBox(width: 8),
             ],
-            if (kDebugMode)
-              InkWell(
-                onTap: () => Navigator.of(context).pushNamed(AppRoutes.catalog),
-                borderRadius: BorderRadius.circular(AppRadii.pill),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.mint,
-                    borderRadius: BorderRadius.circular(AppRadii.pill),
-                  ),
-                  child: Text(
-                    '52 vistas',
-                    style: GoogleFonts.inter(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.green,
-                    ),
-                  ),
-                ),
-              ),
           ],
         ),
       ),
@@ -102,24 +77,159 @@ class P2Header extends StatelessWidget {
   }
 }
 
-/// Campo de formulario reutilizable para las pantallas de Login, Registro y Perfil.
+/// Campo de formulario limpio de un solo borde (sin doble contenedor) para Login, Registro y Perfil.
 class P2FormField extends StatelessWidget {
   const P2FormField({
     super.key,
     required this.label,
-    required this.initialValue,
+    this.initialValue = '',
+    this.hintText,
+    this.controller,
+    this.onChanged,
+    this.keyboardType,
     this.helperText,
     this.isError = false,
     this.obscureText = false,
+    this.readOnly = false,
     this.trailingText,
+    this.trailingWidget,
   });
 
   final String label;
   final String initialValue;
+  final String? hintText;
+  final TextEditingController? controller;
+  final ValueChanged<String>? onChanged;
+  final TextInputType? keyboardType;
   final String? helperText;
   final bool isError;
   final bool obscureText;
+  final bool readOnly;
   final String? trailingText;
+  final Widget? trailingWidget;
+
+  @override
+  Widget build(BuildContext context) {
+    const errorColor = Color(0xFFB91C1C);
+    final baseBorderColor = isError ? errorColor : AppColors.borderSage;
+    final focusBorderColor = isError ? errorColor : AppColors.green;
+
+    Widget? suffix;
+    if (trailingWidget != null) {
+      suffix = Padding(
+        padding: const EdgeInsets.only(right: 12),
+        child: trailingWidget,
+      );
+    } else if (trailingText != null) {
+      suffix = Padding(
+        padding: const EdgeInsets.only(right: 14),
+        child: Text(
+          trailingText!,
+          style: GoogleFonts.inter(
+            fontSize: 16,
+            color: AppColors.muted,
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: GoogleFonts.inter(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.3,
+            color: AppColors.muted,
+          ),
+        ),
+        const SizedBox(height: 6),
+        TextFormField(
+          controller: controller,
+          initialValue: controller == null ? initialValue : null,
+          onChanged: onChanged,
+          keyboardType: keyboardType,
+          obscureText: obscureText,
+          readOnly: readOnly,
+          style: GoogleFonts.inter(
+            fontSize: 15,
+            fontWeight: FontWeight.w500,
+            color: isError ? errorColor : AppColors.navy,
+          ),
+          decoration: InputDecoration(
+            filled: true,
+            fillColor: AppColors.white,
+            hintText: hintText,
+            hintStyle: GoogleFonts.inter(
+              fontSize: 14,
+              color: AppColors.grayText,
+            ),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 14,
+            ),
+            suffixIcon: suffix,
+            suffixIconConstraints: const BoxConstraints(
+              minHeight: 24,
+              minWidth: 36,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadii.md),
+              borderSide: BorderSide(color: baseBorderColor),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadii.md),
+              borderSide: BorderSide(color: baseBorderColor),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadii.md),
+              borderSide: BorderSide(color: focusBorderColor, width: 1.6),
+            ),
+          ),
+        ),
+        if (helperText != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            helperText!,
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              color: isError ? errorColor : AppColors.muted,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Selector desplegable (Combobox) con el mismo estilo visual limpio de P2FormField.
+class P2DropdownOption {
+  const P2DropdownOption({
+    required this.value,
+    required this.label,
+  });
+
+  final String value;
+  final String label;
+}
+
+class P2DropdownField extends StatelessWidget {
+  const P2DropdownField({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+    this.helperText,
+  });
+
+  final String label;
+  final String value;
+  final List<P2DropdownOption> options;
+  final ValueChanged<String> onChanged;
+  final String? helperText;
 
   @override
   Widget build(BuildContext context) {
@@ -130,49 +240,68 @@ class P2FormField extends StatelessWidget {
           label,
           style: GoogleFonts.inter(
             fontSize: 11,
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.3,
             color: AppColors.muted,
           ),
         ),
         const SizedBox(height: 6),
-        Container(
-          height: 48,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(
-            color: AppColors.white,
-            border: Border.all(
-              color: isError ? const Color(0xFFB91C1C) : AppColors.borderSage,
+        DropdownButtonFormField<String>(
+          initialValue: value,
+          isExpanded: true,
+          icon: const Icon(
+            Icons.keyboard_arrow_down_rounded,
+            color: AppColors.muted,
+            size: 22,
+          ),
+          dropdownColor: AppColors.white,
+          borderRadius: BorderRadius.circular(AppRadii.md),
+          style: GoogleFonts.inter(
+            fontSize: 15,
+            fontWeight: FontWeight.w500,
+            color: AppColors.navy,
+          ),
+          decoration: InputDecoration(
+            filled: true,
+            fillColor: AppColors.white,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 13,
             ),
-            borderRadius: BorderRadius.circular(AppRadii.sm),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadii.md),
+              borderSide: const BorderSide(color: AppColors.borderSage),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadii.md),
+              borderSide: const BorderSide(color: AppColors.borderSage),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadii.md),
+              borderSide: const BorderSide(color: AppColors.green, width: 1.6),
+            ),
           ),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextFormField(
-                  initialValue: initialValue,
-                  obscureText: obscureText,
-                  style: GoogleFonts.inter(
-                    fontSize: 15,
-                    color: isError
-                        ? const Color(0xFFB91C1C)
-                        : AppColors.grayText,
-                  ),
-                  decoration: const InputDecoration(
-                    border: InputBorder.none,
-                    isDense: true,
+          items: options
+              .map(
+                (opt) => DropdownMenuItem<String>(
+                  value: opt.value,
+                  child: Text(
+                    opt.label,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.navy,
+                    ),
                   ),
                 ),
-              ),
-              if (trailingText != null)
-                Text(
-                  trailingText!,
-                  style: GoogleFonts.inter(
-                    fontSize: 18,
-                    color: AppColors.muted,
-                  ),
-                ),
-            ],
-          ),
+              )
+              .toList(),
+          onChanged: (selected) {
+            if (selected != null) {
+              onChanged(selected);
+            }
+          },
         ),
         if (helperText != null) ...[
           const SizedBox(height: 6),
@@ -180,7 +309,7 @@ class P2FormField extends StatelessWidget {
             helperText!,
             style: GoogleFonts.inter(
               fontSize: 12,
-              color: isError ? const Color(0xFFB91C1C) : AppColors.muted,
+              color: AppColors.muted,
             ),
           ),
         ],

@@ -46,3 +46,28 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Python Backend, Modelos IA, Llaves y Secretos (NUNCA subir a GitHub)
+.venv/
+venv/
+backend/.venv/
+backend/venv/
+backend/.cache/
+**/__pycache__/
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+*.jks
+*.keystore
+key.properties
+**/google-services.json
+**/GoogleService-Info.plist
+*.safetensors
+*.onnx
+*.pt
+*.bin

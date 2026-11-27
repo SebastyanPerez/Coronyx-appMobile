@@ -27,7 +27,7 @@ class ScreensCatalogScreen extends StatelessWidget {
     _ScreenItem('08 Registro exitoso', 'Confirmación de cuenta creada', AppRoutes.p08RegisterSuccess),
     _ScreenItem('09 Inicio mejorado', 'Dashboard con puntos y accesos', AppRoutes.p09Home),
     _ScreenItem('10 Mapa mejorado', 'Puntos de reciclaje por material', AppRoutes.p10Map),
-    _ScreenItem('11 Detalle del punto', 'Estación El Porvenir · horarios y PET 500 ml', AppRoutes.p11PointDetail),
+    _ScreenItem('11 Detalle del punto', 'Estación PECOX · horarios y PET 500 ml', AppRoutes.p11PointDetail),
     _ScreenItem('12 Escáner QR', 'Lectura de contenedor', AppRoutes.p12ScanQr),
     _ScreenItem('13 QR · validando entrega', 'Estado procesando QR', AppRoutes.p13QrValidating),
     _ScreenItem('14 QR · error recuperable', 'Código no válido o ya utilizado', AppRoutes.p14QrError),
@@ -57,7 +57,7 @@ class ScreensCatalogScreen extends StatelessWidget {
     _ScreenItem('GC 03 Registrar y revisar experiencia', 'Formulario de borrador INC-004', AppRoutes.gc03RegisterExperience),
     _ScreenItem('GC 04 Mapa de conocimiento', 'Directorio de expertos por área', AppRoutes.gc04KnowledgeMap),
     _ScreenItem('GC 05 Usuarios y permisos', 'Gestión de roles por TI', AppRoutes.gc05UsersPermissions),
-    _ScreenItem('GC 06 Indicadores y reportes', 'KPIs del Piloto El Porvenir', AppRoutes.gc06IndicatorsReports),
+    _ScreenItem('GC 06 Indicadores y reportes', 'KPIs de la Red Operativa PECOX', AppRoutes.gc06IndicatorsReports),
   ];
 
   static const _gcStateScreens = [

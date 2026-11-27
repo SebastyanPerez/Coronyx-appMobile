@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -6,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/router/app_routes.dart';
+import '../../../core/state/pecox_state.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../shared/widgets/gc_bottom_nav.dart';
 import '../../../shared/widgets/gc_pill_button.dart';
@@ -22,6 +22,7 @@ class P09HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final state = PecoxScope.of(context);
     return Scaffold(
       backgroundColor: AppColors.softAlt,
       body: SafeArea(
@@ -62,7 +63,7 @@ class P09HomeScreen extends StatelessWidget {
                               ),
                             ),
                             Text(
-                              'Piloto El Porvenir',
+                              'Red Inteligente',
                               style: GoogleFonts.inter(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w500,
@@ -74,35 +75,11 @@ class P09HomeScreen extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (kDebugMode) ...[
-                    InkWell(
-                      onTap: () =>
-                          Navigator.of(context).pushNamed(AppRoutes.catalog),
-                      borderRadius: BorderRadius.circular(AppRadii.pill),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.mint,
-                          borderRadius: BorderRadius.circular(AppRadii.pill),
-                        ),
-                        child: Text(
-                          '52 vistas',
-                          style: GoogleFonts.inter(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.green,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
                   PecoxSurfaceCard(
                     onTap: () => Navigator.of(context).pushNamed(
-                      AppRoutes.p29NotificationsUnread,
+                      state.unreadNotificationsCount > 0
+                          ? AppRoutes.p29NotificationsUnread
+                          : AppRoutes.p30NotificationsRead,
                     ),
                     borderRadius: AppRadii.pill,
                     padding: const EdgeInsets.all(10),
@@ -114,22 +91,23 @@ class P09HomeScreen extends StatelessWidget {
                           size: 22,
                           color: AppColors.navy,
                         ),
-                        Positioned(
-                          right: -1,
-                          top: -1,
-                          child: Container(
-                            width: 9,
-                            height: 9,
-                            decoration: BoxDecoration(
-                              color: AppColors.statusActive,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: AppColors.white,
-                                width: 1.5,
+                        if (state.unreadNotificationsCount > 0)
+                          Positioned(
+                            right: -1,
+                            top: -1,
+                            child: Container(
+                              width: 9,
+                              height: 9,
+                              decoration: BoxDecoration(
+                                color: AppColors.statusActive,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: AppColors.white,
+                                  width: 1.5,
+                                ),
                               ),
                             ),
                           ),
-                        ),
                       ],
                     ),
                   ),
@@ -147,7 +125,7 @@ class P09HomeScreen extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                'Hola, Luis',
+                'Hola, ${state.userName.split(' ').first}',
                 style: GoogleFonts.montserrat(
                   fontSize: 26,
                   fontWeight: FontWeight.w700,
@@ -157,10 +135,10 @@ class P09HomeScreen extends StatelessWidget {
               const SizedBox(height: 16),
               PecoxFadeSlideIn(
                 child: PecoxEcoWalletCard(
-                  points: 200,
+                  points: state.pointsBalance,
                   goalPoints: 500,
                   rewardLabel: 'Canasta básica',
-                  streakDays: 4,
+                  streakDays: state.streakDays,
                   onTap: () =>
                       Navigator.of(context).pushNamed(AppRoutes.p19Rewards),
                 ),
@@ -287,7 +265,7 @@ class P09HomeScreen extends StatelessWidget {
                       icon: Icons.local_fire_department_rounded,
                       iconColor: AppColors.statusWarning,
                       iconBg: AppColors.statusWarningBg,
-                      title: '4 días seguidos',
+                      title: '${state.streakDays} días seguidos',
                       subtitle: 'Recicla hoy para mantenerla',
                       onTap: () => Navigator.of(context).pushNamed(
                         AppRoutes.p31Achievements,
@@ -300,8 +278,8 @@ class P09HomeScreen extends StatelessWidget {
                       icon: Icons.eco_rounded,
                       iconColor: AppColors.green,
                       iconBg: AppColors.pointsCard,
-                      title: '10 kg reciclados',
-                      subtitle: '5 kg CO₂ evitados',
+                      title: '${state.kgRecycled} kg reciclados',
+                      subtitle: '${state.co2Saved} kg CO₂ evitados',
                       onTap: () => Navigator.of(context).pushNamed(
                         AppRoutes.p32EnvironmentalEd,
                       ),
@@ -484,43 +462,6 @@ class _ImpactCard extends StatelessWidget {
   }
 }
 
-class _StationInfo {
-  const _StationInfo({
-    required this.name,
-    required this.zone,
-    required this.distance,
-    required this.schedule,
-    required this.point,
-    required this.isActive,
-  });
-
-  final String name;
-  final String zone;
-  final String distance;
-  final String schedule;
-  final LatLng point;
-  final bool isActive;
-}
-
-const _pilotStations = [
-  _StationInfo(
-    name: 'Estación El Porvenir · Santa Aurora',
-    zone: 'Sector Santa Aurora, El Porvenir · Trujillo',
-    distance: 'A 400 m de ti',
-    schedule: 'Lunes a domingo · 08:00 a 18:00',
-    point: LatLng(-8.0815, -79.0031),
-    isActive: true,
-  ),
-  _StationInfo(
-    name: 'Estación Plaza El Porvenir (Próxima)',
-    zone: 'Av. Pumacahua, El Porvenir · Trujillo',
-    distance: 'A 1.2 km de ti',
-    schedule: 'En mantenimiento preventivo',
-    point: LatLng(-8.0785, -79.0075),
-    isActive: false,
-  ),
-];
-
 Future<void> _openDirections(BuildContext context, LatLng point) async {
   final uri = Uri.parse(
     'https://www.google.com/maps/search/?api=1&query=${point.latitude},${point.longitude}',
@@ -534,7 +475,7 @@ Future<void> _openDirections(BuildContext context, LatLng point) async {
   }
 }
 
-/// 10 Mapa mejorado (886:770)
+/// 10 Mapa mejorado con detección GPS en tiempo real (886:770)
 class P10MapScreen extends StatefulWidget {
   const P10MapScreen({super.key});
 
@@ -543,27 +484,88 @@ class P10MapScreen extends StatefulWidget {
 }
 
 class _P10MapScreenState extends State<P10MapScreen> {
+  final MapController _mapController = MapController();
   int _filterIndex = 0;
-  int _selectedStationIndex = 0;
 
-  List<_StationInfo> get _visibleStations {
-    if (_filterIndex == 1) {
-      return _pilotStations.where((s) => s.isActive).toList();
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _locateUser(silent: true);
+    });
+  }
+
+  Future<void> _locateUser({bool silent = false}) async {
+    final state = PecoxScope.of(context);
+    final ok = await state.detectRealTimeLocation();
+    if (!mounted) return;
+    _mapController.move(state.selectedStation.point, 16.0);
+    if (!silent) {
+      if (ok) {
+        PecoxFeedback.showSuccess(
+          context,
+          'Ubicación GPS en tiempo real actualizada.',
+        );
+      } else {
+        PecoxFeedback.showInfo(
+          context,
+          'Usando ubicación de referencia (activa el permiso GPS del navegador/móvil).',
+        );
+      }
     }
-    return _pilotStations;
   }
 
   @override
   Widget build(BuildContext context) {
-    final stations = _visibleStations;
-    final safeIndex = _selectedStationIndex.clamp(0, stations.length - 1);
+    final state = PecoxScope.of(context);
+    final allStations = state.stations;
+    final stations = _filterIndex == 1
+        ? allStations.where((s) => s.isActive).toList()
+        : allStations;
+    final safeIndex = state.selectedStationIndex.clamp(0, stations.length - 1);
     final selected = stations[safeIndex];
 
     return Scaffold(
       backgroundColor: AppColors.white,
       body: Column(
         children: [
-          const P2Header(title: 'Mapa de estaciones'),
+          P2Header(
+            title: 'Mapa de estaciones',
+            trailing: InkWell(
+              onTap: () => _locateUser(silent: false),
+              borderRadius: BorderRadius.circular(AppRadii.pill),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: AppColors.pointsCard,
+                  borderRadius: BorderRadius.circular(AppRadii.pill),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      state.hasLiveGps
+                          ? Icons.my_location_rounded
+                          : Icons.location_searching_rounded,
+                      size: 14,
+                      color: AppColors.green,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      state.isLocating
+                          ? 'GPS...'
+                          : (state.hasLiveGps ? 'GPS Activo' : 'Mi GPS'),
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.green,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 4, 18, 12),
             child: P2FilterChips(
@@ -571,10 +573,8 @@ class _P10MapScreenState extends State<P10MapScreen> {
               selectedIndex: _filterIndex,
               onSelected: (i) {
                 HapticFeedback.selectionClick();
-                setState(() {
-                  _filterIndex = i;
-                  _selectedStationIndex = 0;
-                });
+                setState(() => _filterIndex = i);
+                state.selectStation(0);
               },
             ),
           ),
@@ -582,9 +582,10 @@ class _P10MapScreenState extends State<P10MapScreen> {
             child: Stack(
               children: [
                 FlutterMap(
+                  mapController: _mapController,
                   options: MapOptions(
                     initialCenter: selected.point,
-                    initialZoom: 15.2,
+                    initialZoom: 15.8,
                   ),
                   children: [
                     TileLayer(
@@ -593,51 +594,80 @@ class _P10MapScreenState extends State<P10MapScreen> {
                       userAgentPackageName: 'com.pecox.app',
                     ),
                     MarkerLayer(
-                      markers: List.generate(stations.length, (index) {
-                        final station = stations[index];
-                        final isSelected = index == safeIndex;
-                        return Marker(
-                          point: station.point,
-                          width: 48,
-                          height: 48,
-                          child: GestureDetector(
-                            onTap: () {
-                              HapticFeedback.lightImpact();
-                              setState(() => _selectedStationIndex = index);
-                            },
-                            child: AnimatedScale(
-                              scale: isSelected ? 1.15 : 0.95,
-                              duration: const Duration(milliseconds: 180),
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: isSelected
-                                      ? (station.isActive
-                                          ? AppColors.green
-                                          : AppColors.statusError)
-                                      : AppColors.white,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: station.isActive
-                                        ? AppColors.green
-                                        : AppColors.statusError,
-                                    width: 2.5,
-                                  ),
-                                  boxShadow: AppShadows.cardShadow,
-                                ),
-                                child: Icon(
-                                  Icons.recycling_rounded,
-                                  size: 22,
-                                  color: isSelected
-                                      ? AppColors.white
-                                      : (station.isActive
-                                          ? AppColors.green
-                                          : AppColors.statusError),
+                      markers: [
+                        // Pin de ubicación actual del usuario en tiempo real
+                        Marker(
+                          point: state.userLocation,
+                          width: 42,
+                          height: 42,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF2563EB).withValues(
+                                alpha: 0.22,
+                              ),
+                              shape: BoxShape.circle,
+                            ),
+                            alignment: Alignment.center,
+                            child: Container(
+                              width: 18,
+                              height: 18,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF2563EB),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: AppColors.white,
+                                  width: 2.5,
                                 ),
                               ),
                             ),
                           ),
-                        );
-                      }),
+                        ),
+                        ...List.generate(stations.length, (index) {
+                          final station = stations[index];
+                          final isSelected = index == safeIndex;
+                          return Marker(
+                            point: station.point,
+                            width: 48,
+                            height: 48,
+                            child: GestureDetector(
+                              onTap: () {
+                                HapticFeedback.lightImpact();
+                                state.selectStation(index);
+                              },
+                              child: AnimatedScale(
+                                scale: isSelected ? 1.15 : 0.95,
+                                duration: const Duration(milliseconds: 180),
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: isSelected
+                                        ? (station.isActive
+                                            ? AppColors.green
+                                            : AppColors.statusError)
+                                        : AppColors.white,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: station.isActive
+                                          ? AppColors.green
+                                          : AppColors.statusError,
+                                      width: 2.5,
+                                    ),
+                                    boxShadow: AppShadows.cardShadow,
+                                  ),
+                                  child: Icon(
+                                    Icons.recycling_rounded,
+                                    size: 22,
+                                    color: isSelected
+                                        ? AppColors.white
+                                        : (station.isActive
+                                            ? AppColors.green
+                                            : AppColors.statusError),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }),
+                      ],
                     ),
                   ],
                 ),
@@ -785,7 +815,7 @@ class P11PointDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final station = _pilotStations.first;
+    final station = PecoxScope.of(context).selectedStation;
 
     return Scaffold(
       backgroundColor: AppColors.softAlt,

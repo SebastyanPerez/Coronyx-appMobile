@@ -1,7 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../core/router/app_routes.dart';
+import '../../../core/state/pecox_state.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../shared/widgets/gc_bottom_nav.dart';
 import '../../../shared/widgets/gc_pill_button.dart';
@@ -45,8 +47,20 @@ void _showManualCodeSheet(BuildContext context) {
           label: 'Validar código',
           isPrimary: true,
           onPressed: () {
+            final state = PecoxScope.of(context);
+            final code = controller.text.trim();
             Navigator.of(ctx).pop();
-            Navigator.of(context).pushNamed(AppRoutes.p13QrValidating);
+            if (code.isEmpty) {
+              PecoxFeedback.showError(
+                context,
+                'Escribe un código de estación válido.',
+              );
+              return;
+            }
+            final ok = state.claimTicket(code);
+            Navigator.of(context).pushNamed(
+              ok ? AppRoutes.p13QrValidating : AppRoutes.p14QrError,
+            );
           },
         ),
       ],
@@ -103,9 +117,12 @@ class _P12ScanQrScreenState extends State<P12ScanQrScreen>
                   ),
                   const SizedBox(height: 18),
                   PecoxSurfaceCard(
-                    onTap: () => Navigator.of(context).pushNamed(
-                      AppRoutes.p13QrValidating,
-                    ),
+                    onTap: () {
+                      PecoxScope.of(context).claimTicket();
+                      Navigator.of(context).pushNamed(
+                        AppRoutes.p13QrValidating,
+                      );
+                    },
                     backgroundColor: AppColors.navy,
                     borderColor: null,
                     borderRadius: AppRadii.xl,
@@ -177,9 +194,12 @@ class _P12ScanQrScreenState extends State<P12ScanQrScreen>
                   GcPillButton(
                     label: 'Simular lectura QR exitosa',
                     isPrimary: true,
-                    onPressed: () => Navigator.of(context).pushNamed(
-                      AppRoutes.p13QrValidating,
-                    ),
+                    onPressed: () {
+                      PecoxScope.of(context).claimTicket();
+                      Navigator.of(context).pushNamed(
+                        AppRoutes.p13QrValidating,
+                      );
+                    },
                   ),
                   const SizedBox(height: 12),
                   GcPillButton(
@@ -260,7 +280,7 @@ class _P13QrValidatingScreenState extends State<P13QrValidatingScreen> {
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          'Verificando depósito de botella PET 500 ml en la estación El Porvenir...',
+                          'Verificando depósito de botella PET 500 ml en la estación inteligente PECOX...',
                           textAlign: TextAlign.center,
                           style: GoogleFonts.inter(
                             fontSize: 13,
@@ -327,7 +347,7 @@ class P14QrErrorScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          'Comprueba que el QR pertenezca a la estación PECOX (El Porvenir) o ingresa el código corto manualmente.',
+                          'Comprueba que el QR pertenezca a una estación oficial PECOX o ingresa el código corto manualmente.',
                           textAlign: TextAlign.center,
                           style: GoogleFonts.inter(
                             fontSize: 13,
@@ -379,6 +399,7 @@ class _P15RecyclingRegisteredScreenState
 
   @override
   Widget build(BuildContext context) {
+    final state = PecoxScope.of(context);
     return Scaffold(
       backgroundColor: AppColors.softAlt,
       body: SafeArea(
@@ -410,7 +431,7 @@ class _P15RecyclingRegisteredScreenState
               ),
               const SizedBox(height: 12),
               TweenAnimationBuilder<int>(
-                tween: IntTween(begin: 0, end: 50),
+                tween: IntTween(begin: 0, end: state.lastEarnedPoints),
                 duration: const Duration(milliseconds: 550),
                 builder: (context, value, _) {
                   return Text(
@@ -424,7 +445,9 @@ class _P15RecyclingRegisteredScreenState
                 },
               ),
               const SizedBox(height: 10),
-              const PecoxStatusBadge.warning('Racha activa · 5 días'),
+              PecoxStatusBadge.warning(
+                'Racha activa · ${state.streakDays} días · Saldo: ${state.pointsBalance} pts',
+              ),
               const SizedBox(height: 24),
               PecoxSurfaceCard(
                 padding: const EdgeInsets.all(18),
@@ -447,12 +470,12 @@ class _P15RecyclingRegisteredScreenState
                     const SizedBox(height: 8),
                     const _DetailItem(
                       icon: Icons.location_on_rounded,
-                      text: 'Estación El Porvenir · Santa Aurora',
+                      text: 'Estación PECOX · Nodo Principal',
                     ),
                     const SizedBox(height: 8),
-                    const _DetailItem(
+                    _DetailItem(
                       icon: Icons.schedule_rounded,
-                      text: 'Validado hoy · 10:24',
+                      text: 'Ticket ${state.lastClaimedCode} · Validado hoy',
                     ),
                   ],
                 ),
@@ -503,12 +526,65 @@ class _DetailItem extends StatelessWidget {
   }
 }
 
-/// 16 Escanear producto (886:912)
-class P16ScanProductScreen extends StatelessWidget {
+/// 16 Clasificar residuo con Visión Computacional e IA (886:912)
+class P16ScanProductScreen extends StatefulWidget {
   const P16ScanProductScreen({super.key});
 
   @override
+  State<P16ScanProductScreen> createState() => _P16ScanProductScreenState();
+}
+
+class _P16ScanProductScreenState extends State<P16ScanProductScreen> {
+  final ImagePicker _picker = ImagePicker();
+  Uint8List? _previewBytes;
+
+  Future<void> _pickAndClassify(ImageSource source) async {
+    try {
+      final XFile? file = await _picker.pickImage(
+        source: source,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 88,
+      );
+      if (file == null || !mounted) return;
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      setState(() => _previewBytes = bytes);
+
+      final state = PecoxScope.of(context);
+      final isClearAndValid = await state.classifyWasteImage(
+        imageBytes: bytes,
+        filenameHint: file.name,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pushNamed(
+        isClearAndValid ? AppRoutes.p18ProductResult : AppRoutes.p17ProductHelp,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      PecoxFeedback.showInfo(
+        context,
+        'Cámara no disponible en este entorno. Usando clasificador sobre muestra.',
+      );
+      _runPresetScenario('pet');
+    }
+  }
+
+  Future<void> _runPresetScenario(String scenario) async {
+    final state = PecoxScope.of(context);
+    final isClearAndValid = await state.classifyWasteImage(
+      imageBytes: _previewBytes,
+      presetScenario: scenario,
+    );
+    if (!mounted) return;
+    Navigator.of(context).pushNamed(
+      isClearAndValid ? AppRoutes.p18ProductResult : AppRoutes.p17ProductHelp,
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final state = PecoxScope.of(context);
     return Scaffold(
       backgroundColor: AppColors.softAlt,
       body: Column(
@@ -520,29 +596,27 @@ class P16ScanProductScreen extends StatelessWidget {
               child: Column(
                 children: [
                   Text(
-                    'Comprueba si tu botella es PET de 500 ml aceptada por la estación.',
+                    'Toma una foto del envase para que el modelo de Visión Computacional identifique el material y valide si la estación lo acepta (No suma puntos).',
                     textAlign: TextAlign.center,
                     style: GoogleFonts.inter(
                       fontSize: 13,
                       color: AppColors.muted,
                     ),
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 16),
                   PecoxSurfaceCard(
-                    onTap: () => Navigator.of(context).pushNamed(
-                      AppRoutes.p18ProductResult,
-                    ),
+                    onTap: () => _pickAndClassify(ImageSource.camera),
                     gradient: AppGradients.mintSurfaceGradient,
                     borderColor: AppColors.borderSage,
                     borderRadius: AppRadii.xl,
-                    padding: const EdgeInsets.all(24),
+                    padding: const EdgeInsets.all(20),
                     child: SizedBox(
-                      height: 250,
+                      height: 230,
                       width: double.infinity,
                       child: Center(
                         child: Container(
-                          width: 190,
-                          height: 200,
+                          width: 196,
+                          height: 196,
                           decoration: BoxDecoration(
                             border: Border.all(
                               color: AppColors.green,
@@ -550,54 +624,128 @@ class P16ScanProductScreen extends StatelessWidget {
                             ),
                             borderRadius: BorderRadius.circular(AppRadii.lg),
                           ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(
-                                Icons.local_drink_rounded,
-                                size: 64,
-                                color: AppColors.green,
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'BOTELLA PET 500 ml',
-                                style: GoogleFonts.montserrat(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.green,
-                                ),
-                              ),
-                            ],
-                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: state.isClassifyingWaste
+                              ? Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const CircularProgressIndicator(
+                                      color: AppColors.green,
+                                      strokeWidth: 3,
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      'Evaluando nitidez y material...',
+                                      textAlign: TextAlign.center,
+                                      style: GoogleFonts.inter(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.green,
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              : (_previewBytes != null
+                                  ? Image.memory(
+                                      _previewBytes!,
+                                      fit: BoxFit.cover,
+                                    )
+                                  : Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        const Icon(
+                                          Icons.camera_enhance_rounded,
+                                          size: 56,
+                                          color: AppColors.green,
+                                        ),
+                                        const SizedBox(height: 10),
+                                        Text(
+                                          'BOTELLA PET 500 ml',
+                                          style: GoogleFonts.montserrat(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.green,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          'Toca para capturar foto',
+                                          style: GoogleFonts.inter(
+                                            fontSize: 11,
+                                            color: AppColors.muted,
+                                          ),
+                                        ),
+                                      ],
+                                    )),
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  const PecoxStatusBadge.active('Buena iluminación'),
+                  const SizedBox(height: 14),
+                  const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      PecoxStatusBadge.active('Buena iluminación'),
+                      SizedBox(width: 8),
+                      PecoxStatusBadge(
+                        label: 'HuggingFace · Trash-Net',
+                        tone: PecoxStatusTone.neutral,
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 10),
                   Text(
-                    'Coloca una sola botella dentro del marco.',
+                    'Coloca una sola botella dentro del marco para evitar opacidad.',
                     textAlign: TextAlign.center,
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       color: AppColors.muted,
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: GcPillButton(
+                          label: 'Cámara IA',
+                          isPrimary: true,
+                          onPressed: () => _pickAndClassify(ImageSource.camera),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: GcPillButton(
+                          label: 'Subir foto',
+                          onPressed: () =>
+                              _pickAndClassify(ImageSource.gallery),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
                   GcPillButton(
                     label: 'Ver resultado detectado (PET)',
                     isPrimary: true,
-                    onPressed: () => Navigator.of(context).pushNamed(
-                      AppRoutes.p18ProductResult,
-                    ),
+                    onPressed: () => _runPresetScenario('pet'),
                   ),
-                  const SizedBox(height: 12),
-                  GcPillButton(
-                    label: 'No reconoce el producto',
-                    onPressed: () => Navigator.of(context).pushNamed(
-                      AppRoutes.p17ProductHelp,
-                    ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: GcPillButton(
+                          label: 'No reconoce / Opaca',
+                          onPressed: () => _runPresetScenario('opaque'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: GcPillButton(
+                          label: 'Probar Vidrio/Lata',
+                          onPressed: () => _runPresetScenario('glass'),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -610,12 +758,13 @@ class P16ScanProductScreen extends StatelessWidget {
   }
 }
 
-/// 17 Producto · ayuda de detección (886:941)
+/// 17 Producto · ayuda de detección (886:941) — Heurística #9 Recuperación de Errores IA
 class P17ProductHelpScreen extends StatelessWidget {
   const P17ProductHelpScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final ai = PecoxScope.of(context).lastAiResult;
     return Scaffold(
       backgroundColor: AppColors.softAlt,
       body: Column(
@@ -626,8 +775,59 @@ class P17ProductHelpScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
               child: Column(
                 children: [
-                  const PecoxStatusBadge.warning('Poca iluminación'),
-                  const SizedBox(height: 16),
+                  const PecoxStatusBadge.warning(
+                    'Poca iluminación / Imagen opaca',
+                  ),
+                  const SizedBox(height: 14),
+                  PecoxSurfaceCard(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 56,
+                          height: 56,
+                          decoration: BoxDecoration(
+                            color: AppColors.statusWarningBg,
+                            borderRadius: BorderRadius.circular(AppRadii.md),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: ai.imageBytes != null
+                              ? Image.memory(ai.imageBytes!, fit: BoxFit.cover)
+                              : const Icon(
+                                  Icons.blur_on_rounded,
+                                  size: 30,
+                                  color: AppColors.statusWarning,
+                                ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Diagnóstico del Filtro Óptico',
+                                style: GoogleFonts.montserrat(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.navy,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Brillo: ${ai.brightnessScore.toStringAsFixed(0)}% · Nitidez: ${ai.sharpnessScore.toStringAsFixed(0)}% (Umbral mínimo: 70%)',
+                                style: GoogleFonts.inter(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.statusWarning,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
                   PecoxSurfaceCard(
                     padding: const EdgeInsets.all(18),
                     child: Column(
@@ -654,7 +854,7 @@ class P17ProductHelpScreen extends StatelessWidget {
                         const SizedBox(height: 10),
                         const _DetailItem(
                           icon: Icons.flip_rounded,
-                          text: 'Evita reflejos y fondos recargados',
+                          text: 'Limpia el lente si la imagen se ve opaca y evita reflejos',
                         ),
                         const SizedBox(height: 10),
                         const _DetailItem(
@@ -689,12 +889,15 @@ class P17ProductHelpScreen extends StatelessWidget {
   }
 }
 
-/// 18 Resultado del producto (886:954)
+/// 18 Resultado del producto (886:954) — Resultado de Visión Computacional
 class P18ProductResultScreen extends StatelessWidget {
   const P18ProductResultScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final ai = PecoxScope.of(context).lastAiResult;
+    final pct = (ai.confidence * 100).toStringAsFixed(1);
+
     return Scaffold(
       backgroundColor: AppColors.softAlt,
       body: Column(
@@ -705,39 +908,71 @@ class P18ProductResultScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
               child: Column(
                 children: [
-                  const PecoxStatusBadge.active(
-                    'Aceptado en estación · PET 500 ml',
-                  ),
-                  const SizedBox(height: 16),
+                  ai.acceptedByStation
+                      ? const PecoxStatusBadge.active(
+                          'Aceptado en estación · PET 500 ml',
+                        )
+                      : const PecoxStatusBadge.warning(
+                          'Material no admitido en estación PET',
+                        ),
+                  const SizedBox(height: 14),
                   PecoxSurfaceCard(
                     gradient: AppGradients.ecoWalletGradient,
                     borderColor: null,
                     borderRadius: AppRadii.xl,
-                    padding: const EdgeInsets.symmetric(vertical: 32),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 24,
+                      horizontal: 20,
+                    ),
                     child: Center(
                       child: Column(
                         children: [
-                          const Icon(
-                            Icons.local_drink_rounded,
-                            size: 64,
-                            color: AppColors.mint,
-                          ),
+                          if (ai.imageBytes != null)
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(AppRadii.md),
+                              child: Image.memory(
+                                ai.imageBytes!,
+                                width: 110,
+                                height: 110,
+                                fit: BoxFit.cover,
+                              ),
+                            )
+                          else
+                            Icon(
+                              ai.acceptedByStation
+                                  ? Icons.local_drink_rounded
+                                  : Icons.wine_bar_rounded,
+                              size: 64,
+                              color: AppColors.mint,
+                            ),
                           const SizedBox(height: 10),
                           Text(
-                            'BOTELLA PET · TIPO 1',
+                            ai.acceptedByStation
+                                ? 'BOTELLA PET · TIPO 1'
+                                : 'CLASIFICACIÓN: ${ai.rawLabel.toUpperCase()}',
                             style: GoogleFonts.montserrat(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
                               color: AppColors.white,
                             ),
                           ),
+                          const SizedBox(height: 4),
+                          Text(
+                            ai.modelUsed,
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.inter(
+                              fontSize: 11,
+                              color: AppColors.mint,
+                            ),
+                          ),
                         ],
                       ),
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 18),
                   Text(
-                    'Plástico PET (500 ml)',
+                    ai.detectedMaterial,
+                    textAlign: TextAlign.center,
                     style: GoogleFonts.montserrat(
                       fontSize: 22,
                       fontWeight: FontWeight.w700,
@@ -746,7 +981,7 @@ class P18ProductResultScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Asegúrate de que esté vacía y limpia antes de depositarla en la estación PECOX para ganar +50 pts.',
+                    ai.recommendation,
                     textAlign: TextAlign.center,
                     style: GoogleFonts.inter(
                       fontSize: 13,
@@ -754,7 +989,59 @@ class P18ProductResultScreen extends StatelessWidget {
                       color: AppColors.muted,
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 16),
+                  PecoxSurfaceCard(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Certeza del modelo ML',
+                              style: GoogleFonts.inter(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.navy,
+                              ),
+                            ),
+                            Text(
+                              '$pct%',
+                              style: GoogleFonts.montserrat(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.green,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(AppRadii.pill),
+                          child: LinearProgressIndicator(
+                            value: ai.confidence.clamp(0.0, 1.0),
+                            minHeight: 8,
+                            backgroundColor: AppColors.pointsCard,
+                            valueColor: const AlwaysStoppedAnimation<Color>(
+                              AppColors.green,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Calidad óptica: ${ai.imageQuality} · Brillo ${ai.brightnessScore.toStringAsFixed(0)}% · Nitidez ${ai.sharpnessScore.toStringAsFixed(0)}%\n'
+                          'Ficha vinculada: ${ai.relatedSpecCode} · Pre-validación (No suma puntos)',
+                          style: GoogleFonts.inter(
+                            fontSize: 11,
+                            height: 1.45,
+                            color: AppColors.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
                   GcPillButton(
                     label: 'Buscar estación cercana',
                     isPrimary: true,

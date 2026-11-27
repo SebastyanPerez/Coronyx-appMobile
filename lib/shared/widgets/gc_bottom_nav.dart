@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/router/app_routes.dart';
+import '../../core/state/pecox_state.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
 
@@ -70,7 +71,20 @@ class GcTeamBottomNav extends StatelessWidget {
           onTap!(index);
           return;
         }
-        Navigator.of(context).pushReplacementNamed(_items[index].route);
+        final targetRoute = _items[index].route;
+        final state = PecoxScope.of(context);
+        if (targetRoute == AppRoutes.gc05UsersPermissions &&
+            !state.canManagePermissions) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Acceso restringido a TI: Tu rol (${state.roleDisplayBadge}) no puede administrar permisos.',
+              ),
+            ),
+          );
+          return;
+        }
+        Navigator.of(context).pushReplacementNamed(targetRoute);
       },
     );
   }

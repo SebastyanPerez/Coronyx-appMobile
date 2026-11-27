@@ -7,7 +7,11 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Pecox Iskey</string>
+	<string>PECOX</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>PECOX utiliza tu ubicación en tiempo real para mostrarte la estación de reciclaje inteligente más cercana.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>PECOX utiliza la cámara para escanear el código QR emitido por la estación.</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

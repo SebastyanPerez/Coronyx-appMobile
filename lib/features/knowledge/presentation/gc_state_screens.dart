@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../../../core/router/app_routes.dart';
+import '../../../core/state/pecox_state.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/gc_bottom_nav.dart';
@@ -36,7 +38,10 @@ class GcStateLessonScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('LL-MAN-004 · APROBADA', style: AppTypography.pageEyebrow),
+                  Text(
+                    'LL-MAN-004 · APROBADA',
+                    style: AppTypography.pageEyebrow,
+                  ),
                   const SizedBox(height: 12),
                   Text(
                     'Resolver un atasco de recepción',
@@ -45,7 +50,8 @@ class GcStateLessonScreen extends StatelessWidget {
                   const SizedBox(height: 12),
                   const GcInfoBox(
                     title: 'VERSIÓN 1.1 · USO INTERNO',
-                    body: 'Autor: Javier Salazar\n'
+                    body:
+                        'Autor: Javier Salazar\n'
                         'Revisó: Rosa Huamán · 10 nov 2026',
                   ),
                   const SizedBox(height: 12),
@@ -86,23 +92,24 @@ class GcStateLessonScreen extends StatelessWidget {
                   const SizedBox(height: 12),
                   const GcInfoBox(
                     title: 'Evidencia y aplicación',
-                    body: 'INC-004 · foto de inspección\n'
+                    body:
+                        'INC-004 · foto de inspección\n'
                         'Aplicar el procedimiento vigente de seguridad.',
                   ),
                   const SizedBox(height: 12),
                   GcPillButton(
                     label: 'Consultar a mantenimiento',
-                    onPressed: () => Navigator.of(context).pushNamed(
-                      AppRoutes.gcStateExpert,
-                    ),
+                    onPressed: () =>
+                        Navigator.of(context)
+                            .pushNamed(AppRoutes.gcStateExpert),
                   ),
                   const SizedBox(height: 12),
                   GcPillButton(
                     label: 'Volver a la biblioteca',
                     isPrimary: true,
-                    onPressed: () => Navigator.of(context).pushReplacementNamed(
-                      AppRoutes.gc01Center,
-                    ),
+                    onPressed: () =>
+                        Navigator.of(context)
+                            .pushReplacementNamed(AppRoutes.gc01Center),
                   ),
                 ],
               ),
@@ -143,8 +150,7 @@ class GcStateExpertScreen extends StatelessWidget {
                   const SizedBox(height: 12),
                   const GcInfoBox(
                     title: 'QUÉ CONOCIMIENTO VALIDA',
-                    body:
-                        'Atascos, limpieza, parada segura y recuperación de la estación.',
+                    body: 'Atascos, limpieza, parada segura y recuperación de la estación.',
                   ),
                   const SizedBox(height: 12),
                   Text('CONTENIDO RELACIONADO', style: AppTypography.boxTitle),
@@ -153,30 +159,29 @@ class GcStateExpertScreen extends StatelessWidget {
                     tipo: 'MANTENIMIENTO · LECCIÓN',
                     titulo: 'Resolver un atasco de recepción',
                     detalle: 'Rosa Huamán · v1.0 · interno',
-                    onTap: () => Navigator.of(context).pushNamed(
-                      AppRoutes.gcStateLesson,
-                    ),
+                    onTap: () =>
+                        Navigator.of(context)
+                            .pushNamed(AppRoutes.gcStateLesson),
                   ),
                   const SizedBox(height: 12),
                   const GcInfoBox(
                     title: 'Cómo solicitar una revisión',
-                    body:
-                        'Registra el caso y su evidencia. La responsable revisará la experiencia antes de publicarla.',
+                    body: 'Registra el caso y su evidencia. La responsable revisará la experiencia antes de publicarla.',
                   ),
                   const SizedBox(height: 12),
                   GcPillButton(
                     label: 'Registrar un caso para revisión',
                     isPrimary: true,
-                    onPressed: () => Navigator.of(context).pushNamed(
-                      AppRoutes.gc03RegisterExperience,
-                    ),
+                    onPressed: () =>
+                        Navigator.of(context)
+                            .pushNamed(AppRoutes.gc03RegisterExperience),
                   ),
                   const SizedBox(height: 12),
                   GcPillButton(
                     label: 'Volver al mapa de conocimiento',
-                    onPressed: () => Navigator.of(context).pushReplacementNamed(
-                      AppRoutes.gc04KnowledgeMap,
-                    ),
+                    onPressed: () =>
+                        Navigator.of(context)
+                            .pushReplacementNamed(AppRoutes.gc04KnowledgeMap),
                   ),
                 ],
               ),
@@ -191,10 +196,7 @@ class GcStateExpertScreen extends StatelessWidget {
 
 /// GC Estado / permisos (1203:1469) y GC Estado / permisosRevision (1203:1530)
 class GcStatePermissionsScreen extends StatefulWidget {
-  const GcStatePermissionsScreen({
-    super.key,
-    this.initialIsReviewer = false,
-  });
+  const GcStatePermissionsScreen({super.key, this.initialIsReviewer = false});
 
   final bool initialIsReviewer;
 
@@ -311,9 +313,24 @@ class _GcStatePermissionsScreenState extends State<GcStatePermissionsScreen> {
                   GcPillButton(
                     label: 'Guardar permisos',
                     isPrimary: true,
-                    onPressed: () => Navigator.of(context).pushReplacementNamed(
-                      AppRoutes.gcStatePermissionsSaved,
-                    ),
+                    onPressed: () async {
+                      final state = PecoxScope.of(context);
+                      if (!state.canManagePermissions) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Acceso denegado (${state.teamUserRole.toUpperCase()}): Solo Admin TI (Diego Paredes) puede modificar permisos.',
+                            ),
+                          ),
+                        );
+                        return;
+                      }
+                      await state.setRosaReviewerRole(_isReviewer);
+                      if (!context.mounted) return;
+                      Navigator.of(
+                        context,
+                      ).pushReplacementNamed(AppRoutes.gcStatePermissionsSaved);
+                    },
                   ),
                   const SizedBox(height: 12),
                   GcPillButton(
@@ -397,9 +414,12 @@ class GcStateReportScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('REPORTE PARA REVISIÓN', style: AppTypography.pageEyebrow),
+                  Text(
+                    'REPORTE PARA REVISIÓN',
+                    style: AppTypography.pageEyebrow,
+                  ),
                   const SizedBox(height: 12),
-                  Text('Piloto El Porvenir', style: AppTypography.pageTitle),
+                  Text('Red Operativa PECOX', style: AppTypography.pageTitle),
                   const SizedBox(height: 12),
                   Text(
                     'Noviembre 2026 · datos de ejemplo',
@@ -463,9 +483,8 @@ class GcStateReportScreen extends StatelessWidget {
                   GcPillButton(
                     label: 'Volver al tablero',
                     isPrimary: true,
-                    onPressed: () => Navigator.of(context).pushReplacementNamed(
-                      AppRoutes.gc06IndicatorsReports,
-                    ),
+                    onPressed: () => Navigator.of(context)
+                        .pushReplacementNamed(AppRoutes.gc06IndicatorsReports),
                   ),
                 ],
               ),
@@ -503,39 +522,38 @@ class GcStatePublicScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'Guías aprobadas para los vecinos del piloto.',
+                    'Guías aprobadas para los usuarios de la red.',
                     style: AppTypography.pageSubtitle,
                   ),
                   const SizedBox(height: 12),
                   const GcInfoBox(
-                    title: 'PILOTO EL PORVENIR',
-                    body:
-                        'Botellas PET de 500 ml vacías y limpias, según las condiciones de la estación piloto.',
+                    title: 'ESTÁNDAR OPERATIVO PECOX',
+                    body: 'Botellas PET de 500 ml vacías y limpias, según las condiciones de la estación inteligente.',
                   ),
                   const SizedBox(height: 12),
                   GcKnowledgeCard(
                     tipo: 'MATERIALES · APROBADA',
                     titulo: 'Criterios para recibir PET',
                     detalle: 'Preparación y condiciones de entrega',
-                    onTap: () => Navigator.of(context).pushNamed(
-                      AppRoutes.gcStatePublicPetSheet,
-                    ),
+                    onTap: () =>
+                        Navigator.of(context)
+                            .pushNamed(AppRoutes.gcStatePublicPetSheet),
                   ),
                   const SizedBox(height: 12),
                   GcKnowledgeCard(
                     tipo: 'ATENCIÓN · PREGUNTA FRECUENTE',
                     titulo: '¿Por qué se rechaza un artículo?',
                     detalle: 'Consulta las condiciones antes de depositar',
-                    onTap: () => Navigator.of(context).pushNamed(
-                      AppRoutes.gcStatePublicFaq,
-                    ),
+                    onTap: () =>
+                        Navigator.of(context)
+                            .pushNamed(AppRoutes.gcStatePublicFaq),
                   ),
                   const SizedBox(height: 12),
                   GcPillButton(
                     label: 'Acceso del personal PECOX',
-                    onPressed: () => Navigator.of(context).pushNamed(
-                      AppRoutes.gcStateTeamLogin,
-                    ),
+                    onPressed: () =>
+                        Navigator.of(context)
+                            .pushNamed(AppRoutes.gcStateTeamLogin),
                   ),
                 ],
               ),
@@ -548,9 +566,63 @@ class GcStatePublicScreen extends StatelessWidget {
   }
 }
 
-/// GC Estado / loginEquipo (1203:1739)
-class GcStateTeamLoginScreen extends StatelessWidget {
+/// GC Estado / loginEquipo de producción sin exposición de cuentas (1203:1739)
+class GcStateTeamLoginScreen extends StatefulWidget {
   const GcStateTeamLoginScreen({super.key});
+
+  @override
+  State<GcStateTeamLoginScreen> createState() => _GcStateTeamLoginScreenState();
+}
+
+class _GcStateTeamLoginScreenState extends State<GcStateTeamLoginScreen> {
+  final TextEditingController _emailCtrl = TextEditingController();
+  final TextEditingController _passCtrl = TextEditingController();
+  bool _obscure = true;
+  bool _loading = false;
+
+  @override
+  void dispose() {
+    _emailCtrl.dispose();
+    _passCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submitLogin() async {
+    if (_loading) return;
+    final email = _emailCtrl.text.trim();
+    final pass = _passCtrl.text.trim();
+    if (email.isEmpty || pass.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Ingresa tu correo corporativo y contraseña.'),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _loading = true);
+    final state = PecoxScope.of(context);
+    final ok = await state.loginTeamMember(email: email, password: pass);
+    if (!mounted) return;
+    setState(() => _loading = false);
+
+    if (!ok || !state.isTeamRole) {
+      state.logout();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Credenciales inválidas o cuenta sin acceso al equipo SGC.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    Navigator.of(context).pushNamedAndRemoveUntil(
+      AppRoutes.gc01Center,
+      (_) => false,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -570,56 +642,78 @@ class GcStateTeamLoginScreen extends StatelessWidget {
                   Text('Ingresa a tu espacio', style: AppTypography.pageTitle),
                   const SizedBox(height: 12),
                   Text(
-                    'Utiliza tu cuenta de PECOX.',
+                    'Acceso exclusivo para personal acreditado de PECOX.',
                     style: AppTypography.pageSubtitle,
                   ),
-                  const SizedBox(height: 16),
-                  Text('CORREO', style: AppTypography.pageEyebrow),
+                  const SizedBox(height: 20),
+                  Text('CORREO CORPORATIVO', style: AppTypography.pageEyebrow),
                   const SizedBox(height: 6),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: AppColors.border),
-                      borderRadius: BorderRadius.circular(AppRadii.sm),
-                    ),
-                    child: Text(
-                      'Tu correo de PECOX',
-                      style: AppTypography.boxBody,
+                  TextField(
+                    controller: _emailCtrl,
+                    keyboardType: TextInputType.emailAddress,
+                    style: AppTypography.boxBody,
+                    decoration: InputDecoration(
+                      hintText: 'usuario@pecox.app',
+                      contentPadding: const EdgeInsets.all(14),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(AppRadii.sm),
+                        borderSide: const BorderSide(color: AppColors.border),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(AppRadii.sm),
+                        borderSide: const BorderSide(color: AppColors.border),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 14),
                   Text('CONTRASEÑA', style: AppTypography.pageEyebrow),
                   const SizedBox(height: 6),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: AppColors.border),
-                      borderRadius: BorderRadius.circular(AppRadii.sm),
+                  TextField(
+                    controller: _passCtrl,
+                    obscureText: _obscure,
+                    style: AppTypography.boxBody,
+                    decoration: InputDecoration(
+                      hintText: 'Ingresa tu contraseña',
+                      contentPadding: const EdgeInsets.all(14),
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscure
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                          size: 20,
+                          color: AppColors.muted,
+                        ),
+                        onPressed: () => setState(() => _obscure = !_obscure),
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(AppRadii.sm),
+                        borderSide: const BorderSide(color: AppColors.border),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(AppRadii.sm),
+                        borderSide: const BorderSide(color: AppColors.border),
+                      ),
                     ),
-                    child: Text('••••••••', style: AppTypography.boxBody),
                   ),
                   const SizedBox(height: 16),
                   const GcInfoBox(
                     title: 'Permisos según tu función',
-                    body:
-                        'Consulta, aporte, revisión o administración de accesos.',
+                    body: 'Consulta, aporte, revisión o administración de accesos.',
                   ),
                   const SizedBox(height: 16),
                   GcPillButton(
-                    label: 'Entrar al espacio del equipo',
+                    label: _loading
+                        ? 'Validando credenciales...'
+                        : 'Entrar al espacio del equipo',
                     isPrimary: true,
-                    onPressed: () => Navigator.of(context).pushReplacementNamed(
-                      AppRoutes.gc01Center,
-                    ),
+                    onPressed: _submitLogin,
                   ),
                   const SizedBox(height: 12),
                   GcPillButton(
                     label: 'Volver a las guías públicas',
-                    onPressed: () => Navigator.of(context).pushReplacementNamed(
-                      AppRoutes.gcStatePublic,
-                    ),
+                    onPressed: () =>
+                        Navigator.of(context)
+                            .pushReplacementNamed(AppRoutes.gcStatePublic),
                   ),
                 ],
               ),
@@ -648,7 +742,10 @@ class GcStatePublicPetSheetScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('MAT-PET-01 · APROBADA', style: AppTypography.pageEyebrow),
+                  Text(
+                    'MAT-PET-01 · APROBADA',
+                    style: AppTypography.pageEyebrow,
+                  ),
                   const SizedBox(height: 12),
                   Text(
                     'Criterios para recibir PET',
@@ -657,7 +754,8 @@ class GcStatePublicPetSheetScreen extends StatelessWidget {
                   const SizedBox(height: 12),
                   const GcInfoBox(
                     title: 'VERSIÓN 1.2 · CONTENIDO PÚBLICO',
-                    body: 'Responsable: Andrea Vega\n'
+                    body:
+                        'Responsable: Andrea Vega\n'
                         'Revisión: 10 nov 2026 · próxima: 10 dic 2026',
                   ),
                   const SizedBox(height: 12),
@@ -694,30 +792,30 @@ class GcStatePublicPetSheetScreen extends StatelessWidget {
                   const SizedBox(height: 12),
                   const GcInfoBox(
                     title: 'Revisa los límites de la estación',
-                    body:
-                        'El tamaño y el estado del material deben cumplir la ficha vigente del piloto.',
+                    body: 'El tamaño y el estado del material deben cumplir la ficha técnica vigente.',
                   ),
                   const SizedBox(height: 12),
                   const GcInfoBox(
                     title: 'Trazabilidad',
-                    body: 'Fuente: criterios del piloto PECOX\n'
+                    body:
+                        'Fuente: estándar operativo PECOX\n'
                         'Categoría: materiales y calidad\n'
                         'Estado anterior: versión 1.1 reemplazada',
                   ),
                   const SizedBox(height: 12),
                   GcPillButton(
                     label: 'Ver responsable y conocimientos',
-                    onPressed: () => Navigator.of(context).pushNamed(
-                      AppRoutes.gcStatePublicFaq,
-                    ),
+                    onPressed: () =>
+                        Navigator.of(context)
+                            .pushNamed(AppRoutes.gcStatePublicFaq),
                   ),
                   const SizedBox(height: 12),
                   GcPillButton(
                     label: 'Volver a la biblioteca',
                     isPrimary: true,
-                    onPressed: () => Navigator.of(context).pushReplacementNamed(
-                      AppRoutes.gcStatePublic,
-                    ),
+                    onPressed: () =>
+                        Navigator.of(context)
+                            .pushReplacementNamed(AppRoutes.gcStatePublic),
                   ),
                 ],
               ),
@@ -747,7 +845,10 @@ class GcStateSearchScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('BIBLIOTECA DEL EQUIPO', style: AppTypography.pageEyebrow),
+                  Text(
+                    'BIBLIOTECA DEL EQUIPO',
+                    style: AppTypography.pageEyebrow,
+                  ),
                   const SizedBox(height: 12),
                   Text('Resultados para «PET»', style: AppTypography.pageTitle),
                   const SizedBox(height: 12),
@@ -760,16 +861,15 @@ class GcStateSearchScreen extends StatelessWidget {
                     tipo: 'FICHA · APROBADA',
                     titulo: 'Criterios para recibir PET',
                     detalle: 'Andrea Vega · v1.2',
-                    onTap: () => Navigator.of(context).pushNamed(
-                      AppRoutes.gc02Sheet,
-                    ),
+                    onTap: () =>
+                        Navigator.of(context).pushNamed(AppRoutes.gc02Sheet),
                   ),
                   const SizedBox(height: 12),
                   GcPillButton(
                     label: 'Limpiar búsqueda',
-                    onPressed: () => Navigator.of(context).pushReplacementNamed(
-                      AppRoutes.gc01Center,
-                    ),
+                    onPressed: () =>
+                        Navigator.of(context)
+                            .pushReplacementNamed(AppRoutes.gc01Center),
                   ),
                 ],
               ),
@@ -784,10 +884,7 @@ class GcStateSearchScreen extends StatelessWidget {
 
 /// GC Estado / faq (1203:1901) y GC Estado / Pregunta frecuente pública (1203:1956)
 class GcStateFaqScreen extends StatelessWidget {
-  const GcStateFaqScreen({
-    super.key,
-    this.isPublic = false,
-  });
+  const GcStateFaqScreen({super.key, this.isPublic = false});
 
   final bool isPublic;
 
@@ -816,8 +913,7 @@ class GcStateFaqScreen extends StatelessWidget {
                   const SizedBox(height: 12),
                   const GcInfoBox(
                     title: 'Antes de volver a intentarlo',
-                    body:
-                        'Consulta el motivo que muestra la estación. Un rechazo no genera puntos.',
+                    body: 'Consulta el motivo que muestra la estación. Un rechazo no genera puntos.',
                   ),
                   const SizedBox(height: 12),
                   Container(
@@ -837,7 +933,7 @@ class GcStateFaqScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'El piloto recibe exclusivamente botellas de plástico PET de 500 ml vacías.',
+                          'La estación recibe exclusivamente botellas de plástico PET de 500 ml vacías.',
                           style: AppTypography.boxBody,
                         ),
                         const SizedBox(height: 12),

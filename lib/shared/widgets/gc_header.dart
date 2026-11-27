@@ -1,11 +1,11 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/router/app_routes.dart';
+import '../../core/state/pecox_state.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
 
-/// Encabezado superior estándar de las pantallas PECOX GC.
+/// Encabezado superior estándar de las pantallas PECOX GC con indicador de rol y cierre de sesión.
 class GcHeader extends StatelessWidget {
   const GcHeader({
     super.key,
@@ -20,6 +20,7 @@ class GcHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final state = PecoxScope.of(context);
     return Container(
       color: AppColors.header,
       child: SafeArea(
@@ -37,7 +38,9 @@ class GcHeader extends StatelessWidget {
                     Navigator.of(context).pop();
                   } else {
                     Navigator.of(context).pushReplacementNamed(
-                      AppRoutes.p09Home,
+                      state.isAuthenticated
+                          ? state.homeRouteForCurrentRole
+                          : AppRoutes.p01Login,
                     );
                   }
                 },
@@ -63,27 +66,41 @@ class GcHeader extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              if (kDebugMode && showCatalogButton)
-                InkWell(
-                  onTap: () => Navigator.of(context).pushNamed(
-                    AppRoutes.catalog,
+              if (state.isAuthenticated && state.isTeamRole) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 5,
                   ),
-                  borderRadius: BorderRadius.circular(AppRadii.pill),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.mint,
-                      borderRadius: BorderRadius.circular(AppRadii.pill),
-                    ),
-                    child: Text(
-                      '52 vistas',
-                      style: AppTypography.cardEyebrow,
+                  decoration: BoxDecoration(
+                    color: AppColors.mint,
+                    borderRadius: BorderRadius.circular(AppRadii.pill),
+                  ),
+                  child: Text(
+                    state.roleDisplayBadge,
+                    style: AppTypography.cardEyebrow,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                InkWell(
+                  onTap: () {
+                    state.logout();
+                    Navigator.of(context).pushNamedAndRemoveUntil(
+                      AppRoutes.p01Login,
+                      (_) => false,
+                    );
+                  },
+                  borderRadius: BorderRadius.circular(AppRadii.sm),
+                  child: const Padding(
+                    padding: EdgeInsets.all(6),
+                    child: Icon(
+                      Icons.logout_rounded,
+                      size: 20,
+                      color: AppColors.statusError,
                     ),
                   ),
                 ),
+              ],
             ],
           ),
         ),

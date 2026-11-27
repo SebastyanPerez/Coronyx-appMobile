@@ -1,7 +1,7 @@
-import 'package:flutter/foundation.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../core/router/app_routes.dart';
+import '../../../core/state/pecox_state.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../shared/widgets/gc_pill_button.dart';
 import '../../../shared/widgets/p2_common_widgets.dart';
@@ -52,9 +52,69 @@ class _BrandBadge extends StatelessWidget {
   }
 }
 
-/// 01 Login mejorado (886:592)
-class P01LoginScreen extends StatelessWidget {
+/// 01 Login de producción con Autenticación JWT y Redirección por Rol (886:592)
+class P01LoginScreen extends StatefulWidget {
   const P01LoginScreen({super.key});
+
+  @override
+  State<P01LoginScreen> createState() => _P01LoginScreenState();
+}
+
+class _P01LoginScreenState extends State<P01LoginScreen> {
+  final TextEditingController _emailCtrl = TextEditingController();
+  final TextEditingController _passCtrl = TextEditingController();
+  bool _obscurePassword = true;
+  bool _submitting = false;
+
+  @override
+  void dispose() {
+    _emailCtrl.dispose();
+    _passCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleLogin() async {
+    if (_submitting) return;
+    final email = _emailCtrl.text.trim();
+    final pass = _passCtrl.text.trim();
+    if (email.isEmpty || pass.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Ingresa tu correo electrónico y contraseña.'),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _submitting = true);
+    final state = PecoxScope.of(context);
+    final ok = await state.authenticateUser(
+      email: email,
+      password: pass,
+    );
+    if (!mounted) return;
+    setState(() => _submitting = false);
+
+    if (!ok) {
+      Navigator.of(context).pushNamed(AppRoutes.p02LoginError);
+      return;
+    }
+
+    Navigator.of(context).pushNamedAndRemoveUntil(
+      state.homeRouteForCurrentRole,
+      (_) => false,
+    );
+  }
+
+  void _showSocialNotice(String provider) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Acceso con $provider próximamente. Inicia sesión con tu correo o toca "Regístrate".',
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -62,47 +122,34 @@ class P01LoginScreen extends StatelessWidget {
       backgroundColor: AppColors.white,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(36, 12, 36, 24),
+          padding: const EdgeInsets.fromLTRB(32, 16, 32, 24),
           child: Column(
             children: [
-              if (kDebugMode)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: InkWell(
-                    onTap: () =>
-                        Navigator.of(context).pushNamed(AppRoutes.catalog),
-                    borderRadius: BorderRadius.circular(AppRadii.pill),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.mint,
-                        borderRadius: BorderRadius.circular(AppRadii.pill),
-                      ),
-                      child: Text(
-                        '52 vistas',
-                        style: GoogleFonts.inter(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.green,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
               const _BrandBadge(subtitle: 'Inicia sesión para continuar'),
               const SizedBox(height: 36),
-              const P2FormField(
+              P2FormField(
                 label: 'CORREO ELECTRÓNICO',
-                initialValue: 'ejemplo@correo.com',
+                hintText: 'tu-correo@dominio.com',
+                keyboardType: TextInputType.emailAddress,
+                controller: _emailCtrl,
               ),
               const SizedBox(height: 16),
-              const P2FormField(
+              P2FormField(
                 label: 'CONTRASEÑA',
-                initialValue: '••••••••',
-                obscureText: true,
+                hintText: 'Ingresa tu contraseña',
+                controller: _passCtrl,
+                obscureText: _obscurePassword,
+                trailingWidget: InkWell(
+                  onTap: () =>
+                      setState(() => _obscurePassword = !_obscurePassword),
+                  child: Icon(
+                    _obscurePassword
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    size: 20,
+                    color: AppColors.muted,
+                  ),
+                ),
               ),
               const SizedBox(height: 12),
               Align(
@@ -123,52 +170,29 @@ class P01LoginScreen extends StatelessWidget {
               ),
               const SizedBox(height: 24),
               GcPillButton(
-                label: 'Iniciar sesión',
+                label: _submitting ? 'Verificando acceso...' : 'Iniciar sesión',
                 isPrimary: true,
-                onPressed: () => Navigator.of(context).pushReplacementNamed(
-                  AppRoutes.p09Home,
-                ),
+                onPressed: _handleLogin,
               ),
-              if (kDebugMode) ...[
-                const SizedBox(height: 10),
-                TextButton(
-                  onPressed: () => Navigator.of(context).pushNamed(
-                    AppRoutes.p02LoginError,
-                  ),
-                  child: Text(
-                    'Ver estado de error de login',
-                    style: GoogleFonts.inter(
-                      fontSize: 12,
-                      color: AppColors.muted,
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 8),
+              const SizedBox(height: 18),
               Text(
                 'o continuar con',
                 style: GoogleFonts.inter(fontSize: 12, color: AppColors.muted),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               Row(
                 children: [
                   Expanded(
                     child: GcPillButton(
                       label: 'Google',
-                      onPressed: () =>
-                          Navigator.of(context).pushReplacementNamed(
-                        AppRoutes.p09Home,
-                      ),
+                      onPressed: () => _showSocialNotice('Google'),
                     ),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: GcPillButton(
                       label: 'Facebook',
-                      onPressed: () =>
-                          Navigator.of(context).pushReplacementNamed(
-                        AppRoutes.p09Home,
-                      ),
+                      onPressed: () => _showSocialNotice('Facebook'),
                     ),
                   ),
                 ],
@@ -383,9 +407,111 @@ class P04LinkSentScreen extends StatelessWidget {
   }
 }
 
-/// 05 Registro · datos personales (886:654)
-class P05RegisterPersonalScreen extends StatelessWidget {
+/// 05 Registro · datos personales conectado a Supabase (886:654)
+class P05RegisterPersonalScreen extends StatefulWidget {
   const P05RegisterPersonalScreen({super.key});
+
+  @override
+  State<P05RegisterPersonalScreen> createState() =>
+      _P05RegisterPersonalScreenState();
+}
+
+class _P05RegisterPersonalScreenState extends State<P05RegisterPersonalScreen> {
+  static const List<P2DropdownOption> _docOptions = [
+    P2DropdownOption(
+      value: 'DNI',
+      label: 'DNI · Documento Nacional de Identidad',
+    ),
+    P2DropdownOption(
+      value: 'CE',
+      label: 'CE · Carné de Extranjería',
+    ),
+    P2DropdownOption(
+      value: 'PASAPORTE',
+      label: 'Pasaporte',
+    ),
+  ];
+
+  final TextEditingController _nameCtrl = TextEditingController();
+  final TextEditingController _dniCtrl = TextEditingController();
+  final TextEditingController _emailCtrl = TextEditingController();
+  String _docType = 'DNI';
+  String? _dniError;
+  String? _emailError;
+  String? _nameError;
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _dniCtrl.dispose();
+    _emailCtrl.dispose();
+    super.dispose();
+  }
+
+  String get _docHint {
+    switch (_docType) {
+      case 'CE':
+        return '9 a 12 dígitos de tu CE';
+      case 'PASAPORTE':
+        return '6 a 12 caracteres alfanuméricos';
+      default:
+        return '8 dígitos de tu DNI';
+    }
+  }
+
+  String get _docHelper {
+    switch (_docType) {
+      case 'CE':
+        return 'El Carné de Extranjería contiene entre 9 y 12 dígitos.';
+      case 'PASAPORTE':
+        return 'Ingresa entre 6 y 12 letras o números sin espacios.';
+      default:
+        return 'El DNI debe contener 8 dígitos.';
+    }
+  }
+
+  String? _validateDocNumber(String raw) {
+    switch (_docType) {
+      case 'CE':
+        return RegExp(r'^\d{9,12}$').hasMatch(raw)
+            ? null
+            : 'Ingresa entre 9 y 12 dígitos numéricos para CE.';
+      case 'PASAPORTE':
+        return RegExp(r'^[A-Za-z0-9]{6,12}$').hasMatch(raw)
+            ? null
+            : 'Ingresa entre 6 y 12 caracteres alfanuméricos.';
+      default:
+        return RegExp(r'^\d{8}$').hasMatch(raw)
+            ? null
+            : 'Ingresa exactamente 8 dígitos numéricos para DNI.';
+    }
+  }
+
+  void _validateAndContinue() {
+    final name = _nameCtrl.text.trim();
+    final dni = _dniCtrl.text.trim().toUpperCase();
+    final email = _emailCtrl.text.trim().toLowerCase();
+
+    setState(() {
+      _nameError = name.length < 3 ? 'Ingresa tu nombre y apellido.' : null;
+      _dniError = _validateDocNumber(dni);
+      _emailError = !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)
+          ? 'Ingresa un correo válido (ej. usuario@dominio.com).'
+          : null;
+    });
+
+    if (_nameError != null || _dniError != null || _emailError != null) {
+      return;
+    }
+
+    PecoxScope.of(context).setPendingRegistration(
+      fullName: name,
+      docType: _docType,
+      dni: dni,
+      email: email,
+    );
+    Navigator.of(context).pushNamed(AppRoutes.p06RegisterSecurity);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -420,49 +546,50 @@ class P05RegisterPersonalScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 24),
-                  const P2FormField(
+                  P2FormField(
                     label: 'NOMBRE COMPLETO',
-                    initialValue: 'Luis Gamboa',
+                    hintText: 'Ej. María Rodríguez',
+                    controller: _nameCtrl,
+                    isError: _nameError != null,
+                    helperText: _nameError,
                   ),
                   const SizedBox(height: 16),
-                  const P2FormField(
+                  P2DropdownField(
                     label: 'TIPO DE DOCUMENTO',
-                    initialValue: 'DNI',
-                    trailingText: '⌄',
+                    value: _docType,
+                    options: _docOptions,
+                    onChanged: (nextType) {
+                      setState(() {
+                        _docType = nextType;
+                        _dniError = null;
+                      });
+                    },
                   ),
                   const SizedBox(height: 16),
-                  const P2FormField(
+                  P2FormField(
                     label: 'NÚMERO DE DOCUMENTO',
-                    initialValue: '12345678',
-                    helperText: 'El DNI debe contener 8 dígitos.',
+                    hintText: _docHint,
+                    keyboardType: _docType == 'PASAPORTE'
+                        ? TextInputType.text
+                        : TextInputType.number,
+                    controller: _dniCtrl,
+                    isError: _dniError != null,
+                    helperText: _dniError ?? _docHelper,
                   ),
                   const SizedBox(height: 16),
-                  const P2FormField(
+                  P2FormField(
                     label: 'CORREO ELECTRÓNICO',
-                    initialValue: 'luis@pecox.app',
+                    hintText: 'tu-correo@dominio.com',
+                    keyboardType: TextInputType.emailAddress,
+                    controller: _emailCtrl,
+                    isError: _emailError != null,
+                    helperText: _emailError,
                   ),
                   const SizedBox(height: 28),
                   GcPillButton(
                     label: 'Continuar',
                     isPrimary: true,
-                    onPressed: () => Navigator.of(context).pushNamed(
-                      AppRoutes.p06RegisterSecurity,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Center(
-                    child: TextButton(
-                      onPressed: () => Navigator.of(context).pushNamed(
-                        AppRoutes.p07RegisterValidation,
-                      ),
-                      child: Text(
-                        'Ver estado de validación específica (07)',
-                        style: GoogleFonts.inter(
-                          fontSize: 12,
-                          color: AppColors.muted,
-                        ),
-                      ),
-                    ),
+                    onPressed: _validateAndContinue,
                   ),
                 ],
               ),
@@ -474,7 +601,7 @@ class P05RegisterPersonalScreen extends StatelessWidget {
   }
 }
 
-/// 06 Registro · seguridad (886:678)
+/// 06 Registro · seguridad con creación real en FastAPI + Supabase (886:678)
 class P06RegisterSecurityScreen extends StatefulWidget {
   const P06RegisterSecurityScreen({super.key});
 
@@ -484,7 +611,69 @@ class P06RegisterSecurityScreen extends StatefulWidget {
 }
 
 class _P06RegisterSecurityScreenState extends State<P06RegisterSecurityScreen> {
-  bool _accepted = true;
+  final TextEditingController _passCtrl = TextEditingController();
+  final TextEditingController _confirmCtrl = TextEditingController();
+  bool _obscurePass = true;
+  bool _obscureConfirm = true;
+  bool _accepted = false;
+  bool _submitting = false;
+  String? _passError;
+  String? _confirmError;
+
+  @override
+  void dispose() {
+    _passCtrl.dispose();
+    _confirmCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submitRegistration() async {
+    if (_submitting) return;
+    final pass = _passCtrl.text.trim();
+    final confirm = _confirmCtrl.text.trim();
+
+    final strongEnough = pass.length >= 8 &&
+        RegExp(r'[A-Z]').hasMatch(pass) &&
+        RegExp(r'\d').hasMatch(pass);
+
+    setState(() {
+      _passError = strongEnough
+          ? null
+          : 'Usa mínimo 8 caracteres, al menos una mayúscula y un número.';
+      _confirmError =
+          pass != confirm ? 'Las contraseñas no coinciden.' : null;
+    });
+
+    if (_passError != null || _confirmError != null) return;
+
+    if (!_accepted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Debes aceptar los Términos y Política de Privacidad.'),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _submitting = true);
+    final err = await PecoxScope.of(context).registerCitizenAccount(
+      password: pass,
+    );
+    if (!mounted) return;
+    setState(() => _submitting = false);
+
+    if (err != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(err)),
+      );
+      return;
+    }
+
+    Navigator.of(context).pushNamedAndRemoveUntil(
+      AppRoutes.p08RegisterSuccess,
+      (_) => false,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -519,18 +708,45 @@ class _P06RegisterSecurityScreenState extends State<P06RegisterSecurityScreen> {
                     ),
                   ),
                   const SizedBox(height: 24),
-                  const P2FormField(
+                  P2FormField(
                     label: 'CONTRASEÑA',
-                    initialValue: '••••••••',
-                    obscureText: true,
-                    helperText:
+                    hintText: 'Crea una contraseña segura',
+                    controller: _passCtrl,
+                    obscureText: _obscurePass,
+                    isError: _passError != null,
+                    helperText: _passError ??
                         'Mínimo 8 caracteres, una mayúscula y un número.',
+                    trailingWidget: InkWell(
+                      onTap: () =>
+                          setState(() => _obscurePass = !_obscurePass),
+                      child: Icon(
+                        _obscurePass
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                        size: 20,
+                        color: AppColors.muted,
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 16),
-                  const P2FormField(
+                  P2FormField(
                     label: 'CONFIRMAR CONTRASEÑA',
-                    initialValue: '••••••••',
-                    obscureText: true,
+                    hintText: 'Repite tu contraseña',
+                    controller: _confirmCtrl,
+                    obscureText: _obscureConfirm,
+                    isError: _confirmError != null,
+                    helperText: _confirmError,
+                    trailingWidget: InkWell(
+                      onTap: () =>
+                          setState(() => _obscureConfirm = !_obscureConfirm),
+                      child: Icon(
+                        _obscureConfirm
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                        size: 20,
+                        color: AppColors.muted,
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 20),
                   InkWell(
@@ -572,11 +788,9 @@ class _P06RegisterSecurityScreenState extends State<P06RegisterSecurityScreen> {
                   ),
                   const SizedBox(height: 28),
                   GcPillButton(
-                    label: 'Crear cuenta',
+                    label: _submitting ? 'Creando cuenta...' : 'Crear cuenta',
                     isPrimary: true,
-                    onPressed: () => Navigator.of(context).pushNamed(
-                      AppRoutes.p08RegisterSuccess,
-                    ),
+                    onPressed: _submitRegistration,
                   ),
                 ],
               ),

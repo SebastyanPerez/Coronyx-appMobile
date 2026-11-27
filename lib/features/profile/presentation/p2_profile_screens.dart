@@ -1,6 +1,7 @@
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../core/router/app_routes.dart';
+import '../../../core/state/pecox_state.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../shared/widgets/gc_bottom_nav.dart';
 import '../../../shared/widgets/gc_pill_button.dart';
@@ -65,9 +66,11 @@ class P26ProfileScreen extends StatelessWidget {
                   label: 'Cerrar sesión',
                   isPrimary: true,
                   onPressed: () {
+                    PecoxScope.of(context).logout();
                     Navigator.of(ctx).pop();
-                    Navigator.of(context).pushReplacementNamed(
+                    Navigator.of(context).pushNamedAndRemoveUntil(
                       AppRoutes.p01Login,
+                      (_) => false,
                     );
                   },
                 ),
@@ -81,6 +84,7 @@ class P26ProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final state = PecoxScope.of(context);
     return Scaffold(
       backgroundColor: AppColors.softAlt,
       body: Column(
@@ -104,7 +108,7 @@ class P26ProfileScreen extends StatelessWidget {
                           ),
                           alignment: Alignment.center,
                           child: Text(
-                            'LG',
+                            state.userInitials,
                             style: GoogleFonts.montserrat(
                               fontSize: 26,
                               fontWeight: FontWeight.w700,
@@ -114,7 +118,7 @@ class P26ProfileScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          'Luis Gamboa',
+                          state.userName,
                           style: GoogleFonts.montserrat(
                             fontSize: 21,
                             fontWeight: FontWeight.w700,
@@ -123,7 +127,7 @@ class P26ProfileScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'luis@pecox.app · DNI ••••5678',
+                          '${state.userEmail} · ${state.userDocType} ${state.userDni}',
                           style: GoogleFonts.inter(
                             fontSize: 13,
                             color: AppColors.muted,
@@ -135,34 +139,34 @@ class P26ProfileScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const Row(
+                  Row(
                     children: [
                       Expanded(
                         child: _ProfileStatCard(
                           icon: Icons.stars_rounded,
                           iconColor: AppColors.statusWarning,
                           iconBg: AppColors.statusWarningBg,
-                          value: '200',
+                          value: '${state.pointsBalance}',
                           label: 'Puntos',
                         ),
                       ),
-                      SizedBox(width: 10),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: _ProfileStatCard(
                           icon: Icons.local_drink_rounded,
                           iconColor: AppColors.green,
                           iconBg: AppColors.pointsCard,
-                          value: '24',
+                          value: '${state.bottlesCount}',
                           label: 'Botellas PET',
                         ),
                       ),
-                      SizedBox(width: 10),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: _ProfileStatCard(
                           icon: Icons.eco_rounded,
                           iconColor: AppColors.greenLight,
                           iconBg: AppColors.pointsCard,
-                          value: '10 kg',
+                          value: '${state.kgRecycled} kg',
                           label: 'Reciclados',
                         ),
                       ),
@@ -350,6 +354,7 @@ class P27EditProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final state = PecoxScope.of(context);
     return Scaffold(
       backgroundColor: AppColors.softAlt,
       body: Column(
@@ -372,7 +377,7 @@ class P27EditProfileScreen extends StatelessWidget {
                         ),
                         alignment: Alignment.center,
                         child: Text(
-                          'LG',
+                          state.userInitials,
                           style: GoogleFonts.montserrat(
                             fontSize: 24,
                             fontWeight: FontWeight.w700,
@@ -407,26 +412,41 @@ class P27EditProfileScreen extends StatelessWidget {
                   const SizedBox(height: 20),
                   PecoxSurfaceCard(
                     padding: const EdgeInsets.all(18),
-                    child: const Column(
+                    child: Column(
                       children: [
                         P2FormField(
                           label: 'NOMBRE COMPLETO',
-                          initialValue: 'Luis Gamboa',
+                          initialValue: state.userName,
                         ),
-                        SizedBox(height: 16),
+                        const SizedBox(height: 16),
                         P2FormField(
                           label: 'CORREO ELECTRÓNICO',
-                          initialValue: 'luis@pecox.app',
+                          initialValue: state.userEmail,
                         ),
-                        SizedBox(height: 16),
-                        P2FormField(
+                        const SizedBox(height: 16),
+                        P2DropdownField(
                           label: 'TIPO DE DOCUMENTO',
-                          initialValue: 'DNI',
+                          value: state.userDocType,
+                          options: const [
+                            P2DropdownOption(
+                              value: 'DNI',
+                              label: 'DNI · Documento Nacional de Identidad',
+                            ),
+                            P2DropdownOption(
+                              value: 'CE',
+                              label: 'CE · Carné de Extranjería',
+                            ),
+                            P2DropdownOption(
+                              value: 'PASAPORTE',
+                              label: 'Pasaporte',
+                            ),
+                          ],
+                          onChanged: state.updateDocType,
                         ),
-                        SizedBox(height: 16),
+                        const SizedBox(height: 16),
                         P2FormField(
                           label: 'NÚMERO DE DOCUMENTO',
-                          initialValue: '••••5678',
+                          initialValue: state.userDni,
                         ),
                       ],
                     ),
@@ -517,10 +537,13 @@ class P28ConfirmLogoutScreen extends StatelessWidget {
                         child: GcPillButton(
                           label: 'Cerrar sesión',
                           isPrimary: true,
-                          onPressed: () =>
-                              Navigator.of(context).pushReplacementNamed(
-                            AppRoutes.p01Login,
-                          ),
+                          onPressed: () {
+                            PecoxScope.of(context).logout();
+                            Navigator.of(context).pushNamedAndRemoveUntil(
+                              AppRoutes.p01Login,
+                              (_) => false,
+                            );
+                          },
                         ),
                       ),
                     ],
@@ -541,6 +564,7 @@ class P29NotificationsUnreadScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final state = PecoxScope.of(context);
     return Scaffold(
       backgroundColor: AppColors.softAlt,
       body: Column(
@@ -549,6 +573,7 @@ class P29NotificationsUnreadScreen extends StatelessWidget {
             title: 'Notificaciones',
             trailing: InkWell(
               onTap: () {
+                state.markAllNotificationsRead();
                 PecoxFeedback.showSuccess(
                   context,
                   'Todas las notificaciones marcadas como leídas.',
@@ -574,48 +599,19 @@ class P29NotificationsUnreadScreen extends StatelessWidget {
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-              children: const [
-                _NotificationCard(
-                  icon: Icons.stars_rounded,
-                  title: 'Tienes puntos por canjear',
-                  body: '200 pts acumulados. Revisa las recompensas.',
-                  time: 'Hace 5 min',
-                  unread: true,
-                ),
-                SizedBox(height: 10),
-                _NotificationCard(
-                  icon: Icons.location_on_rounded,
-                  title: 'Estación cercana activa',
-                  body:
-                      'Estación El Porvenir · Santa Aurora a 400 m. Recibe botellas PET de 500 ml.',
-                  time: 'Hace 2 h',
-                  unread: true,
-                ),
-                SizedBox(height: 10),
-                _NotificationCard(
-                  icon: Icons.local_fire_department_rounded,
-                  title: 'No pierdas tu racha',
-                  body: 'Llevas 4 días seguidos. Recicla hoy para mantenerla.',
-                  time: 'Hace 4 h',
-                  unread: true,
-                ),
-                SizedBox(height: 10),
-                _NotificationCard(
-                  icon: Icons.card_giftcard_rounded,
-                  title: 'Nueva recompensa disponible',
-                  body: 'Se agregó un nuevo premio a Abarrotes.',
-                  time: 'Hace 3 días',
-                  unread: false,
-                ),
-                SizedBox(height: 10),
-                _NotificationCard(
-                  icon: Icons.person_outline_rounded,
-                  title: 'Actualiza tu perfil',
-                  body: 'Agrega una foto para personalizar tu cuenta.',
-                  time: 'Hace 5 días',
-                  unread: false,
-                ),
-              ],
+              children: List.generate(state.notifications.length, (index) {
+                final item = state.notifications[index];
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _NotificationCard(
+                    icon: item.icon,
+                    title: item.title,
+                    body: item.body,
+                    time: item.time,
+                    unread: item.unread,
+                  ),
+                );
+              }),
             ),
           ),
         ],
@@ -631,6 +627,7 @@ class P30NotificationsReadScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final state = PecoxScope.of(context);
     return Scaffold(
       backgroundColor: AppColors.softAlt,
       body: Column(
@@ -639,35 +636,23 @@ class P30NotificationsReadScreen extends StatelessWidget {
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-              children: const [
-                Align(
+              children: [
+                const Align(
                   alignment: Alignment.centerRight,
                   child: PecoxStatusBadge.active('Todo al día'),
                 ),
-                SizedBox(height: 12),
-                _NotificationCard(
-                  icon: Icons.stars_rounded,
-                  title: 'Tienes puntos por canjear',
-                  body: '200 pts acumulados. Revisa las recompensas.',
-                  time: 'Hace 5 min',
-                  unread: false,
-                ),
-                SizedBox(height: 10),
-                _NotificationCard(
-                  icon: Icons.location_on_rounded,
-                  title: 'Estación cercana activa',
-                  body:
-                      'Estación El Porvenir · Santa Aurora a 400 m. Recibe botellas PET de 500 ml.',
-                  time: 'Hace 2 h',
-                  unread: false,
-                ),
-                SizedBox(height: 10),
-                _NotificationCard(
-                  icon: Icons.local_fire_department_rounded,
-                  title: 'No pierdas tu racha',
-                  body: 'Llevas 4 días seguidos. Recicla hoy para mantenerla.',
-                  time: 'Hace 4 h',
-                  unread: false,
+                const SizedBox(height: 12),
+                ...state.notifications.map(
+                  (item) => Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: _NotificationCard(
+                      icon: item.icon,
+                      title: item.title,
+                      body: item.body,
+                      time: item.time,
+                      unread: false,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -857,7 +842,7 @@ class P31AchievementsScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 24),
                   Text(
-                    'RANKING · EL PORVENIR',
+                    'RANKING · RED PECOX',
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,

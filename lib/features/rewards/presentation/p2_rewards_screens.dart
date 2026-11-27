@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../core/router/app_routes.dart';
+import '../../../core/state/pecox_state.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../shared/widgets/gc_bottom_nav.dart';
 import '../../../shared/widgets/gc_pill_button.dart';
@@ -93,7 +94,7 @@ void _showInsufficientBalanceSheet(BuildContext context, int missingPoints) {
         ),
         const SizedBox(height: 8),
         Text(
-          'Deposita botellas PET de 500 ml en la estación El Porvenir para alcanzar esta recompensa.',
+          'Deposita botellas PET de 500 ml en la estación inteligente PECOX para alcanzar esta recompensa.',
           textAlign: TextAlign.center,
           style: GoogleFonts.inter(fontSize: 13, color: AppColors.muted),
         ),
@@ -117,6 +118,8 @@ void _showInsufficientBalanceSheet(BuildContext context, int missingPoints) {
 }
 
 void _showConfirmRedeemSheet(BuildContext context) {
+  final state = PecoxScope.of(context);
+  final after = (state.pointsBalance - state.selectedRewardCost).clamp(0, 99999);
   PecoxFeedback.showSheet<void>(
     context: context,
     builder: (ctx) => Column(
@@ -147,7 +150,7 @@ void _showConfirmRedeemSheet(BuildContext context) {
         ),
         const SizedBox(height: 8),
         Text(
-          'Canjearás Detergente Multiusos por 80 puntos. Tu nuevo saldo será de 120 puntos.',
+          'Canjearás ${state.selectedRewardTitle} por ${state.selectedRewardCost} puntos. Tu nuevo saldo será de $after puntos.',
           textAlign: TextAlign.center,
           style: GoogleFonts.inter(fontSize: 13, color: AppColors.muted),
         ),
@@ -167,6 +170,7 @@ void _showConfirmRedeemSheet(BuildContext context) {
                 isPrimary: true,
                 onPressed: () {
                   Navigator.of(ctx).pop();
+                  state.confirmSelectedRedemption();
                   Navigator.of(context).pushNamed(AppRoutes.p22ProcessingRedeem);
                 },
               ),
@@ -207,6 +211,7 @@ class _P19RewardsScreenState extends State<P19RewardsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final state = PecoxScope.of(context);
     final items = _filteredRewards;
 
     return Scaffold(
@@ -286,7 +291,10 @@ class _P19RewardsScreenState extends State<P19RewardsScreen> {
                               ),
                               const SizedBox(height: 6),
                               TweenAnimationBuilder<int>(
-                                tween: IntTween(begin: 0, end: 200),
+                                tween: IntTween(
+                                  begin: 0,
+                                  end: state.pointsBalance,
+                                ),
                                 duration: const Duration(milliseconds: 550),
                                 builder: (context, value, _) {
                                   return Text(
@@ -360,19 +368,26 @@ class _P19RewardsScreenState extends State<P19RewardsScreen> {
                   else
                     ...List.generate(items.length, (index) {
                       final item = items[index];
+                      final locked = state.pointsBalance < item.cost;
                       return Padding(
                         padding: EdgeInsets.only(
                           bottom: index == items.length - 1 ? 0 : 10,
                         ),
                         child: _RewardItemCard(
                           item: item,
+                          currentBalance: state.pointsBalance,
                           onTap: () {
-                            if (item.isLocked) {
+                            if (locked) {
                               _showInsufficientBalanceSheet(
                                 context,
-                                (item.cost - 200).clamp(0, item.cost),
+                                (item.cost - state.pointsBalance)
+                                    .clamp(0, item.cost),
                               );
                             } else {
+                              state.selectReward(
+                                title: item.title,
+                                cost: item.cost,
+                              );
                               Navigator.of(context).pushNamed(
                                 AppRoutes.p20RewardDetail,
                               );
@@ -396,15 +411,17 @@ class _P19RewardsScreenState extends State<P19RewardsScreen> {
 class _RewardItemCard extends StatelessWidget {
   const _RewardItemCard({
     required this.item,
+    required this.currentBalance,
     required this.onTap,
   });
 
   final _RewardItem item;
+  final int currentBalance;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final isLocked = item.isLocked;
+    final isLocked = currentBalance < item.cost;
     return PecoxSurfaceCard(
       onTap: onTap,
       backgroundColor: isLocked ? AppColors.lockedBg : AppColors.white,
@@ -443,7 +460,7 @@ class _RewardItemCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   isLocked
-                      ? '${item.cost} pts · Te faltan ${item.cost - 200} pts'
+                      ? '${item.cost} pts · Te faltan ${item.cost - currentBalance} pts'
                       : '${item.cost} pts · ${item.category}',
                   style: GoogleFonts.inter(
                     fontSize: 12,
@@ -482,6 +499,9 @@ class P20RewardDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final state = PecoxScope.of(context);
+    final after =
+        (state.pointsBalance - state.selectedRewardCost).clamp(0, 99999);
     return Scaffold(
       backgroundColor: AppColors.softAlt,
       body: Column(
@@ -512,7 +532,7 @@ class P20RewardDetailScreen extends StatelessWidget {
                   const PecoxStatusBadge.active('Disponible para canje'),
                   const SizedBox(height: 12),
                   Text(
-                    'Detergente Multiusos',
+                    state.selectedRewardTitle,
                     textAlign: TextAlign.center,
                     style: GoogleFonts.montserrat(
                       fontSize: 22,
@@ -522,7 +542,7 @@ class P20RewardDetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Producto de limpieza de 1 litro. Canje válido en bodegas y establecimientos afiliados de El Porvenir.',
+                    'Beneficio oficial de la red PECOX. Canje válido presentando tu código digital en establecimientos afiliados.',
                     textAlign: TextAlign.center,
                     style: GoogleFonts.inter(
                       fontSize: 13,
@@ -548,7 +568,7 @@ class P20RewardDetailScreen extends StatelessWidget {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                '80 pts',
+                                '${state.selectedRewardCost} pts',
                                 style: GoogleFonts.montserrat(
                                   fontSize: 20,
                                   fontWeight: FontWeight.w700,
@@ -577,7 +597,7 @@ class P20RewardDetailScreen extends StatelessWidget {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                '120 pts',
+                                '$after pts',
                                 style: GoogleFonts.montserrat(
                                   fontSize: 20,
                                   fontWeight: FontWeight.w700,
@@ -786,6 +806,7 @@ class _P23RedeemSuccessScreenState extends State<P23RedeemSuccessScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final state = PecoxScope.of(context);
     return Scaffold(
       backgroundColor: AppColors.softAlt,
       body: SafeArea(
@@ -817,7 +838,7 @@ class _P23RedeemSuccessScreenState extends State<P23RedeemSuccessScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                'Detergente Multiusos',
+                state.selectedRewardTitle,
                 style: GoogleFonts.inter(
                   fontSize: 15,
                   color: AppColors.muted,
@@ -848,7 +869,7 @@ class _P23RedeemSuccessScreenState extends State<P23RedeemSuccessScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'PCX-8042',
+                      state.lastRedemptionCode,
                       style: GoogleFonts.montserrat(
                         fontSize: 28,
                         fontWeight: FontWeight.w700,
@@ -856,13 +877,13 @@ class _P23RedeemSuccessScreenState extends State<P23RedeemSuccessScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    const PecoxStatusBadge.active('Válido hasta el 30/07/2026'),
+                    const PecoxStatusBadge.active('Válido hasta el 30/12/2026'),
                   ],
                 ),
               ),
               const SizedBox(height: 18),
               Text(
-                'Nuevo saldo: 120 pts',
+                'Nuevo saldo: ${state.pointsBalance} pts',
                 style: GoogleFonts.inter(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
@@ -965,39 +986,6 @@ class P24InsufficientBalanceScreen extends StatelessWidget {
   }
 }
 
-class _RedemptionData {
-  const _RedemptionData({
-    required this.title,
-    required this.code,
-    required this.points,
-    required this.dateText,
-    required this.tabIndex,
-  });
-
-  final String title;
-  final String code;
-  final int points;
-  final String dateText;
-  final int tabIndex;
-}
-
-const _redemptions = [
-  _RedemptionData(
-    title: 'Detergente Multiusos',
-    code: 'PCX-8042',
-    points: 80,
-    dateText: 'Disponible hasta 30/07/2026',
-    tabIndex: 0,
-  ),
-  _RedemptionData(
-    title: 'Aceite de cocina 1L',
-    code: 'PCX-1108',
-    points: 120,
-    dateText: 'Utilizado el 02/07/2026',
-    tabIndex: 1,
-  ),
-];
-
 /// 25 Mis canjes (888:714)
 class P25MyRedemptionsScreen extends StatefulWidget {
   const P25MyRedemptionsScreen({super.key});
@@ -1011,7 +999,9 @@ class _P25MyRedemptionsScreenState extends State<P25MyRedemptionsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final visible = _redemptions.where((r) => r.tabIndex == _tabIndex).toList();
+    final state = PecoxScope.of(context);
+    final visible =
+        state.redemptions.where((r) => r.tabIndex == _tabIndex).toList();
 
     return Scaffold(
       backgroundColor: AppColors.softAlt,
@@ -1078,7 +1068,7 @@ class _P25MyRedemptionsScreenState extends State<P25MyRedemptionsScreen> {
 class _RedemptionHistoryCard extends StatelessWidget {
   const _RedemptionHistoryCard({required this.data});
 
-  final _RedemptionData data;
+  final PecoxRedemptionItem data;
 
   @override
   Widget build(BuildContext context) {
