@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../../core/router/app_routes.dart';
 import '../../../core/state/pecox_state.dart';
 import '../../../core/theme/app_colors.dart';
@@ -9,6 +10,7 @@ import '../../../shared/widgets/gc_bottom_nav.dart';
 import '../../../shared/widgets/gc_pill_button.dart';
 import '../../../shared/widgets/p2_common_widgets.dart';
 import '../../../shared/widgets/pecox_feedback.dart';
+import '../../../shared/widgets/pecox_live_camera_dialog.dart';
 import '../../../shared/widgets/pecox_status_badge.dart';
 import '../../../shared/widgets/pecox_surface_card.dart';
 
@@ -46,7 +48,7 @@ void _showManualCodeSheet(BuildContext context) {
         GcPillButton(
           label: 'Validar código',
           isPrimary: true,
-          onPressed: () {
+          onPressed: () async {
             final state = PecoxScope.of(context);
             final code = controller.text.trim();
             Navigator.of(ctx).pop();
@@ -57,7 +59,8 @@ void _showManualCodeSheet(BuildContext context) {
               );
               return;
             }
-            final ok = state.claimTicket(code);
+            final ok = await state.claimTicketWithBackend(code);
+            if (!context.mounted) return;
             Navigator.of(context).pushNamed(
               ok ? AppRoutes.p13QrValidating : AppRoutes.p14QrError,
             );
@@ -68,7 +71,7 @@ void _showManualCodeSheet(BuildContext context) {
   );
 }
 
-/// 12 Escáner QR (886:848)
+/// 12 Escáner QR con Cámara Real en Vivo (Webcam Laptop y Cámara Móvil) (886:848)
 class P12ScanQrScreen extends StatefulWidget {
   const P12ScanQrScreen({super.key});
 
@@ -79,6 +82,11 @@ class P12ScanQrScreen extends StatefulWidget {
 class _P12ScanQrScreenState extends State<P12ScanQrScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _scanController;
+  final MobileScannerController _qrController = MobileScannerController(
+    detectionSpeed: DetectionSpeed.normal,
+    returnImage: false,
+  );
+  bool _processingScan = false;
 
   @override
   void initState() {
@@ -92,7 +100,38 @@ class _P12ScanQrScreenState extends State<P12ScanQrScreen>
   @override
   void dispose() {
     _scanController.dispose();
+    _qrController.dispose();
     super.dispose();
+  }
+
+  Future<void> _onBarcodeDetected(BarcodeCapture capture) async {
+    if (_processingScan) return;
+    String? detected;
+    for (final b in capture.barcodes) {
+      final raw = b.rawValue?.trim();
+      if (raw != null && raw.isNotEmpty) {
+        detected = raw;
+        break;
+      }
+    }
+    if (detected == null) return;
+
+    setState(() => _processingScan = true);
+    HapticFeedback.mediumImpact();
+    await _qrController.stop();
+    if (!mounted) return;
+
+    final state = PecoxScope.of(context);
+    final ok = await state.claimTicketWithBackend(detected);
+    if (!mounted) return;
+
+    await Navigator.of(context).pushNamed(
+      ok ? AppRoutes.p13QrValidating : AppRoutes.p14QrError,
+    );
+
+    if (!mounted) return;
+    setState(() => _processingScan = false);
+    await _qrController.start();
   }
 
   @override
@@ -108,7 +147,7 @@ class _P12ScanQrScreenState extends State<P12ScanQrScreen>
               child: Column(
                 children: [
                   Text(
-                    'Centra el código QR de la estación PECOX dentro del marco.',
+                    'Acerca el código QR de la estación PECOX a la cámara de tu laptop o celular.',
                     textAlign: TextAlign.center,
                     style: GoogleFonts.inter(
                       fontSize: 13,
@@ -116,74 +155,108 @@ class _P12ScanQrScreenState extends State<P12ScanQrScreen>
                     ),
                   ),
                   const SizedBox(height: 18),
-                  PecoxSurfaceCard(
-                    onTap: () {
-                      PecoxScope.of(context).claimTicket();
-                      Navigator.of(context).pushNamed(
-                        AppRoutes.p13QrValidating,
-                      );
-                    },
-                    backgroundColor: AppColors.navy,
-                    borderColor: null,
-                    borderRadius: AppRadii.xl,
-                    padding: const EdgeInsets.all(24),
-                    child: SizedBox(
-                      height: 260,
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadii.xl),
+                    child: Container(
+                      height: 280,
                       width: double.infinity,
+                      color: AppColors.navy,
                       child: Stack(
                         alignment: Alignment.center,
                         children: [
-                          Container(
-                            width: 200,
-                            height: 200,
-                            decoration: BoxDecoration(
-                              border: Border.all(
-                                color: AppColors.mint,
-                                width: 2.5,
-                              ),
-                              borderRadius: BorderRadius.circular(AppRadii.lg),
-                            ),
-                            child: const Icon(
-                              Icons.qr_code_2_rounded,
-                              size: 96,
-                              color: AppColors.mint,
-                            ),
-                          ),
-                          AnimatedBuilder(
-                            animation: _scanController,
-                            builder: (context, _) {
-                              final offsetY =
-                                  (_scanController.value * 160) - 80;
-                              return Transform.translate(
-                                offset: Offset(0, offsetY),
-                                child: Container(
-                                  width: 176,
-                                  height: 3,
-                                  decoration: BoxDecoration(
-                                    color: AppColors.rewardsHero,
-                                    borderRadius: BorderRadius.circular(
-                                      AppRadii.pill,
-                                    ),
-                                    boxShadow: const [
-                                      BoxShadow(
-                                        color: Color(0x88A1F2DE),
-                                        blurRadius: 10,
+                          Positioned.fill(
+                            child: MobileScanner(
+                              controller: _qrController,
+                              onDetect: _onBarcodeDetected,
+                              errorBuilder: (context, error, _) {
+                                return Padding(
+                                  padding: const EdgeInsets.all(20),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const Icon(
+                                        Icons.videocam_off_rounded,
+                                        color: AppColors.mint,
+                                        size: 42,
+                                      ),
+                                      const SizedBox(height: 10),
+                                      Text(
+                                        'Acepta el permiso de cámara en tu navegador o dispositivo para escanear códigos QR.',
+                                        textAlign: TextAlign.center,
+                                        style: GoogleFonts.inter(
+                                          fontSize: 12,
+                                          height: 1.4,
+                                          color: AppColors.white,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      GcPillButton(
+                                        label: 'Activar cámara',
+                                        isPrimary: true,
+                                        onPressed: () => _qrController.start(),
                                       ),
                                     ],
                                   ),
+                                );
+                              },
+                            ),
+                          ),
+                          IgnorePointer(
+                            child: Container(
+                              width: 196,
+                              height: 196,
+                              decoration: BoxDecoration(
+                                border: Border.all(
+                                  color: AppColors.mint,
+                                  width: 2.5,
                                 ),
-                              );
-                            },
+                                borderRadius: BorderRadius.circular(
+                                  AppRadii.lg,
+                                ),
+                              ),
+                            ),
+                          ),
+                          IgnorePointer(
+                            child: AnimatedBuilder(
+                              animation: _scanController,
+                              builder: (context, _) {
+                                final offsetY =
+                                    (_scanController.value * 160) - 80;
+                                return Transform.translate(
+                                  offset: Offset(0, offsetY),
+                                  child: Container(
+                                    width: 176,
+                                    height: 3,
+                                    decoration: BoxDecoration(
+                                      color: AppColors.rewardsHero,
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadii.pill,
+                                      ),
+                                      boxShadow: const [
+                                        BoxShadow(
+                                          color: Color(0x88A1F2DE),
+                                          blurRadius: 10,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
                           ),
                         ],
                       ),
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const PecoxStatusBadge.active('Cámara activa'),
+                  PecoxStatusBadge.active(
+                    _processingScan
+                        ? 'Validando código QR...'
+                        : 'Cámara QR activa en tiempo real',
+                  ),
                   const SizedBox(height: 10),
                   Text(
-                    'Mantén el teléfono estable. La lectura es automática.',
+                    'Mantén el código frente al lente. La lectura es automática.',
                     textAlign: TextAlign.center,
                     style: GoogleFonts.inter(
                       fontSize: 12,
@@ -192,18 +265,13 @@ class _P12ScanQrScreenState extends State<P12ScanQrScreen>
                   ),
                   const SizedBox(height: 20),
                   GcPillButton(
-                    label: 'Simular lectura QR exitosa',
-                    isPrimary: true,
-                    onPressed: () {
-                      PecoxScope.of(context).claimTicket();
-                      Navigator.of(context).pushNamed(
-                        AppRoutes.p13QrValidating,
-                      );
-                    },
+                    label: 'Cambiar cámara (Frontal / Trasera)',
+                    onPressed: () => _qrController.switchCamera(),
                   ),
                   const SizedBox(height: 12),
                   GcPillButton(
                     label: 'Ingresar código manual',
+                    isPrimary: true,
                     onPressed: () => _showManualCodeSheet(context),
                   ),
                 ],
@@ -538,7 +606,27 @@ class _P16ScanProductScreenState extends State<P16ScanProductScreen> {
   final ImagePicker _picker = ImagePicker();
   Uint8List? _previewBytes;
 
+  Future<void> _captureFromLiveCamera() async {
+    final shot = await PecoxLiveCameraDialog.show(context);
+    if (shot == null || !mounted) return;
+    setState(() => _previewBytes = shot.bytes);
+
+    final state = PecoxScope.of(context);
+    final isClearAndValid = await state.classifyWasteImage(
+      imageBytes: shot.bytes,
+      filenameHint: shot.filename,
+    );
+    if (!mounted) return;
+    Navigator.of(context).pushNamed(
+      isClearAndValid ? AppRoutes.p18ProductResult : AppRoutes.p17ProductHelp,
+    );
+  }
+
   Future<void> _pickAndClassify(ImageSource source) async {
+    if (source == ImageSource.camera) {
+      await _captureFromLiveCamera();
+      return;
+    }
     try {
       final XFile? file = await _picker.pickImage(
         source: source,
@@ -564,22 +652,9 @@ class _P16ScanProductScreenState extends State<P16ScanProductScreen> {
       if (!mounted) return;
       PecoxFeedback.showInfo(
         context,
-        'Cámara no disponible en este entorno. Usando clasificador sobre muestra.',
+        'Cámara no disponible en este navegador. Usa la opción "Subir foto".',
       );
-      _runPresetScenario('pet');
     }
-  }
-
-  Future<void> _runPresetScenario(String scenario) async {
-    final state = PecoxScope.of(context);
-    final isClearAndValid = await state.classifyWasteImage(
-      imageBytes: _previewBytes,
-      presetScenario: scenario,
-    );
-    if (!mounted) return;
-    Navigator.of(context).pushNamed(
-      isClearAndValid ? AppRoutes.p18ProductResult : AppRoutes.p17ProductHelp,
-    );
   }
 
   @override
@@ -689,7 +764,7 @@ class _P16ScanProductScreenState extends State<P16ScanProductScreen> {
                       PecoxStatusBadge.active('Buena iluminación'),
                       SizedBox(width: 8),
                       PecoxStatusBadge(
-                        label: 'HuggingFace · Trash-Net',
+                        label: 'Open-Set IA · TinyCLIP',
                         tone: PecoxStatusTone.neutral,
                       ),
                     ],
@@ -703,49 +778,16 @@ class _P16ScanProductScreenState extends State<P16ScanProductScreen> {
                       color: AppColors.muted,
                     ),
                   ),
-                  const SizedBox(height: 18),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: GcPillButton(
-                          label: 'Cámara IA',
-                          isPrimary: true,
-                          onPressed: () => _pickAndClassify(ImageSource.camera),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: GcPillButton(
-                          label: 'Subir foto',
-                          onPressed: () =>
-                              _pickAndClassify(ImageSource.gallery),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 20),
                   GcPillButton(
-                    label: 'Ver resultado detectado (PET)',
+                    label: 'Tomar foto con cámara',
                     isPrimary: true,
-                    onPressed: () => _runPresetScenario('pet'),
+                    onPressed: () => _pickAndClassify(ImageSource.camera),
                   ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: GcPillButton(
-                          label: 'No reconoce / Opaca',
-                          onPressed: () => _runPresetScenario('opaque'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: GcPillButton(
-                          label: 'Probar Vidrio/Lata',
-                          onPressed: () => _runPresetScenario('glass'),
-                        ),
-                      ),
-                    ],
+                  const SizedBox(height: 12),
+                  GcPillButton(
+                    label: 'Subir foto desde dispositivo',
+                    onPressed: () => _pickAndClassify(ImageSource.gallery),
                   ),
                 ],
               ),
@@ -758,45 +800,116 @@ class _P16ScanProductScreenState extends State<P16ScanProductScreen> {
   }
 }
 
-/// 17 Producto · ayuda de detección (886:941) — Heurística #9 Recuperación de Errores IA
-class P17ProductHelpScreen extends StatelessWidget {
+/// 17 Producto · ayuda y recuperación cuando es opaca o fuera de categoría (886:941)
+class P17ProductHelpScreen extends StatefulWidget {
   const P17ProductHelpScreen({super.key});
 
   @override
+  State<P17ProductHelpScreen> createState() => _P17ProductHelpScreenState();
+}
+
+class _P17ProductHelpScreenState extends State<P17ProductHelpScreen> {
+  final ImagePicker _picker = ImagePicker();
+
+  Future<void> _retryPickAndClassify(ImageSource source) async {
+    if (source == ImageSource.camera) {
+      final shot = await PecoxLiveCameraDialog.show(context);
+      if (shot == null || !mounted) return;
+      final state = PecoxScope.of(context);
+      final isValidMaterial = await state.classifyWasteImage(
+        imageBytes: shot.bytes,
+        filenameHint: shot.filename,
+      );
+      if (!mounted) return;
+      if (isValidMaterial) {
+        Navigator.of(context).pushReplacementNamed(AppRoutes.p18ProductResult);
+      } else {
+        setState(() {});
+      }
+      return;
+    }
+    try {
+      final XFile? file = await _picker.pickImage(
+        source: source,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 88,
+      );
+      if (file == null || !mounted) return;
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+
+      final state = PecoxScope.of(context);
+      final isValidMaterial = await state.classifyWasteImage(
+        imageBytes: bytes,
+        filenameHint: file.name,
+      );
+      if (!mounted) return;
+      if (isValidMaterial) {
+        Navigator.of(context).pushReplacementNamed(AppRoutes.p18ProductResult);
+      } else {
+        setState(() {});
+      }
+    } catch (_) {
+      if (!mounted) return;
+      Navigator.of(context).pushReplacementNamed(AppRoutes.p16ScanProduct);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final ai = PecoxScope.of(context).lastAiResult;
+    final state = PecoxScope.of(context);
+    final ai = state.lastAiResult;
+    final isOutOfCategory =
+        ai.imageQuality == 'OPTIMA' && ai.rawLabel == 'no_apto';
+    final pct = (ai.confidence * 100).toStringAsFixed(1);
+
     return Scaffold(
       backgroundColor: AppColors.softAlt,
       body: Column(
         children: [
-          const P2Header(title: 'Mejora la detección'),
+          P2Header(
+            title: isOutOfCategory
+                ? 'Objeto fuera de categoría'
+                : 'Mejora la detección',
+          ),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
               child: Column(
                 children: [
-                  const PecoxStatusBadge.warning(
-                    'Poca iluminación / Imagen opaca',
-                  ),
+                  isOutOfCategory
+                      ? const PecoxStatusBadge.error(
+                          'No corresponde a ningún envase reciclable',
+                        )
+                      : const PecoxStatusBadge.warning(
+                          'Poca iluminación / Imagen opaca',
+                        ),
                   const SizedBox(height: 14),
                   PecoxSurfaceCard(
                     padding: const EdgeInsets.all(16),
                     child: Row(
                       children: [
                         Container(
-                          width: 56,
-                          height: 56,
+                          width: 68,
+                          height: 68,
                           decoration: BoxDecoration(
-                            color: AppColors.statusWarningBg,
+                            color: isOutOfCategory
+                                ? AppColors.statusErrorBg
+                                : AppColors.statusWarningBg,
                             borderRadius: BorderRadius.circular(AppRadii.md),
                           ),
                           clipBehavior: Clip.antiAlias,
                           child: ai.imageBytes != null
                               ? Image.memory(ai.imageBytes!, fit: BoxFit.cover)
-                              : const Icon(
-                                  Icons.blur_on_rounded,
-                                  size: 30,
-                                  color: AppColors.statusWarning,
+                              : Icon(
+                                  isOutOfCategory
+                                      ? Icons.block_rounded
+                                      : Icons.blur_on_rounded,
+                                  size: 32,
+                                  color: isOutOfCategory
+                                      ? AppColors.statusError
+                                      : AppColors.statusWarning,
                                 ),
                         ),
                         const SizedBox(width: 14),
@@ -805,7 +918,9 @@ class P17ProductHelpScreen extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Diagnóstico del Filtro Óptico',
+                                isOutOfCategory
+                                    ? ai.detectedMaterial
+                                    : 'Diagnóstico del Filtro Óptico',
                                 style: GoogleFonts.montserrat(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w700,
@@ -814,11 +929,16 @@ class P17ProductHelpScreen extends StatelessWidget {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                'Brillo: ${ai.brightnessScore.toStringAsFixed(0)}% · Nitidez: ${ai.sharpnessScore.toStringAsFixed(0)}% (Umbral mínimo: 70%)',
+                                isOutOfCategory
+                                    ? '${ai.recommendation} (Certeza IA: $pct%)'
+                                    : 'Brillo: ${ai.brightnessScore.toStringAsFixed(0)}% · Nitidez: ${ai.sharpnessScore.toStringAsFixed(0)}%',
                                 style: GoogleFonts.inter(
                                   fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.statusWarning,
+                                  height: 1.35,
+                                  fontWeight: FontWeight.w500,
+                                  color: isOutOfCategory
+                                      ? AppColors.statusError
+                                      : AppColors.statusWarning,
                                 ),
                               ),
                             ],
@@ -834,7 +954,9 @@ class P17ProductHelpScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Prueba lo siguiente',
+                          isOutOfCategory
+                              ? '¿Qué objetos puedes clasificar?'
+                              : 'Prueba lo siguiente',
                           style: GoogleFonts.montserrat(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
@@ -842,39 +964,69 @@ class P17ProductHelpScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 14),
-                        const _DetailItem(
+                        _DetailItem(
+                          icon: Icons.local_drink_rounded,
+                          text: isOutOfCategory
+                              ? 'Botellas plásticas PET de 500 ml (aceptadas en estación)'
+                              : 'Acerca la botella al centro del marco',
+                        ),
+                        const SizedBox(height: 10),
+                        _DetailItem(
+                          icon: isOutOfCategory
+                              ? Icons.recycling_rounded
+                              : Icons.wb_sunny_rounded,
+                          text: isOutOfCategory
+                              ? 'Envases de vidrio, latas de aluminio, papel o cajas de cartón'
+                              : 'Busca una zona con mejor iluminación',
+                        ),
+                        const SizedBox(height: 10),
+                        _DetailItem(
                           icon: Icons.center_focus_strong_rounded,
-                          text: 'Acerca la botella al centro del marco',
-                        ),
-                        const SizedBox(height: 10),
-                        const _DetailItem(
-                          icon: Icons.wb_sunny_rounded,
-                          text: 'Busca una zona con mejor iluminación',
-                        ),
-                        const SizedBox(height: 10),
-                        const _DetailItem(
-                          icon: Icons.flip_rounded,
-                          text: 'Limpia el lente si la imagen se ve opaca y evita reflejos',
-                        ),
-                        const SizedBox(height: 10),
-                        const _DetailItem(
-                          icon: Icons.qr_code_rounded,
-                          text: 'Muestra la etiqueta o símbolo PET (1)',
+                          text: isOutOfCategory
+                              ? 'Enfoca un solo envase limpio, sin personas, calzado ni paisajes'
+                              : 'Limpia el lente si la imagen se ve opaca y evita reflejos',
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 22),
+                  if (state.isClassifyingWaste)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 14),
+                      child: CircularProgressIndicator(color: AppColors.green),
+                    )
+                  else
+                    Row(
+                      children: [
+                        Expanded(
+                          child: GcPillButton(
+                            label: 'Tomar de nuevo',
+                            isPrimary: true,
+                            onPressed: () =>
+                                _retryPickAndClassify(ImageSource.camera),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: GcPillButton(
+                            label: 'Subir otra foto',
+                            isPrimary: true,
+                            onPressed: () =>
+                                _retryPickAndClassify(ImageSource.gallery),
+                          ),
+                        ),
+                      ],
+                    ),
+                  const SizedBox(height: 12),
                   GcPillButton(
-                    label: 'Volver a escanear',
-                    isPrimary: true,
+                    label: 'Volver a la pantalla de escaneo',
                     onPressed: () => Navigator.of(context).pushReplacementNamed(
                       AppRoutes.p16ScanProduct,
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   GcPillButton(
-                    label: 'Ver guía manual PET',
+                    label: 'Ver ficha técnica PET',
                     onPressed: () => Navigator.of(context).pushNamed(
                       AppRoutes.gcStatePublicPetSheet,
                     ),
@@ -885,6 +1037,7 @@ class P17ProductHelpScreen extends StatelessWidget {
           ),
         ],
       ),
+      bottomNavigationBar: const GcCitizenBottomNav(currentIndex: 2),
     );
   }
 }
@@ -897,6 +1050,27 @@ class P18ProductResultScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final ai = PecoxScope.of(context).lastAiResult;
     final pct = (ai.confidence * 100).toStringAsFixed(1);
+    final isNonRecyclableObject = ai.rawLabel == 'no_apto';
+
+    final LinearGradient heroGradient = ai.acceptedByStation
+        ? AppGradients.ecoWalletGradient
+        : (isNonRecyclableObject
+            ? const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF991B1B), Color(0xFFDC2626)],
+              )
+            : const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF92400E), Color(0xFFD97706)],
+              ));
+
+    final Color accentColor = ai.acceptedByStation
+        ? AppColors.green
+        : (isNonRecyclableObject
+            ? AppColors.statusError
+            : AppColors.statusWarning);
 
     return Scaffold(
       backgroundColor: AppColors.softAlt,
@@ -908,16 +1082,21 @@ class P18ProductResultScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
               child: Column(
                 children: [
-                  ai.acceptedByStation
-                      ? const PecoxStatusBadge.active(
-                          'Aceptado en estación · PET 500 ml',
-                        )
-                      : const PecoxStatusBadge.warning(
-                          'Material no admitido en estación PET',
-                        ),
+                  if (ai.acceptedByStation)
+                    const PecoxStatusBadge.active(
+                      'Aceptado en estación · PET 500 ml',
+                    )
+                  else if (isNonRecyclableObject)
+                    const PecoxStatusBadge.error(
+                      'Producto no apto · No es un envase válido',
+                    )
+                  else
+                    const PecoxStatusBadge.warning(
+                      'Material reciclable no admitido en estación PET',
+                    ),
                   const SizedBox(height: 14),
                   PecoxSurfaceCard(
-                    gradient: AppGradients.ecoWalletGradient,
+                    gradient: heroGradient,
                     borderColor: null,
                     borderRadius: AppRadii.xl,
                     padding: const EdgeInsets.symmetric(
@@ -941,15 +1120,19 @@ class P18ProductResultScreen extends StatelessWidget {
                             Icon(
                               ai.acceptedByStation
                                   ? Icons.local_drink_rounded
-                                  : Icons.wine_bar_rounded,
+                                  : (isNonRecyclableObject
+                                      ? Icons.block_rounded
+                                      : Icons.wine_bar_rounded),
                               size: 64,
-                              color: AppColors.mint,
+                              color: AppColors.white,
                             ),
                           const SizedBox(height: 10),
                           Text(
                             ai.acceptedByStation
                                 ? 'BOTELLA PET · TIPO 1'
-                                : 'CLASIFICACIÓN: ${ai.rawLabel.toUpperCase()}',
+                                : (isNonRecyclableObject
+                                    ? 'RECHAZADO · OBJETO NO APTO'
+                                    : 'CLASIFICACIÓN: ${ai.rawLabel.toUpperCase()}'),
                             style: GoogleFonts.montserrat(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
@@ -962,7 +1145,7 @@ class P18ProductResultScreen extends StatelessWidget {
                             textAlign: TextAlign.center,
                             style: GoogleFonts.inter(
                               fontSize: 11,
-                              color: AppColors.mint,
+                              color: AppColors.white.withValues(alpha: 0.85),
                             ),
                           ),
                         ],
@@ -999,7 +1182,9 @@ class P18ProductResultScreen extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              'Certeza del modelo ML',
+                              isNonRecyclableObject
+                                  ? 'Certeza de rechazo ML'
+                                  : 'Certeza del modelo ML',
                               style: GoogleFonts.inter(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
@@ -1011,7 +1196,7 @@ class P18ProductResultScreen extends StatelessWidget {
                               style: GoogleFonts.montserrat(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
-                                color: AppColors.green,
+                                color: accentColor,
                               ),
                             ),
                           ],
@@ -1022,9 +1207,9 @@ class P18ProductResultScreen extends StatelessWidget {
                           child: LinearProgressIndicator(
                             value: ai.confidence.clamp(0.0, 1.0),
                             minHeight: 8,
-                            backgroundColor: AppColors.pointsCard,
-                            valueColor: const AlwaysStoppedAnimation<Color>(
-                              AppColors.green,
+                            backgroundColor: AppColors.borderLight,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              accentColor,
                             ),
                           ),
                         ),
@@ -1045,11 +1230,17 @@ class P18ProductResultScreen extends StatelessWidget {
                   GcPillButton(
                     label: 'Buscar estación cercana',
                     isPrimary: true,
-                    onPressed: () => Navigator.of(context).pushNamed(
-                      AppRoutes.p10Map,
+                    onPressed: () =>
+                        Navigator.of(context).pushNamed(AppRoutes.p10Map),
+                  ),
+                  const SizedBox(height: 10),
+                  GcPillButton(
+                    label: 'Tomar o subir otra foto',
+                    onPressed: () => Navigator.of(context).pushReplacementNamed(
+                      AppRoutes.p16ScanProduct,
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   GcPillButton(
                     label: 'Ver ficha técnica PET',
                     onPressed: () => Navigator.of(context).pushNamed(

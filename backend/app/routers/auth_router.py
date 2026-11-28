@@ -3,6 +3,8 @@ from ..core.security import get_current_user
 from ..schemas import (
     AuthSessionResponse,
     LoginRequest,
+    PasswordResetRequest,
+    PasswordResetResponse,
     RegisterRequest,
     UserProfileResponse,
 )
@@ -27,6 +29,15 @@ async def login(payload: LoginRequest) -> AuthSessionResponse:
 )
 async def register(payload: RegisterRequest) -> AuthSessionResponse:
     return await backend_service.register_user(payload)
+
+
+@router.post(
+    "/reset-password",
+    response_model=PasswordResetResponse,
+    summary="Restablecer contraseña ciudadana verificando identidad por Correo + Documento",
+)
+async def reset_password(payload: PasswordResetRequest) -> PasswordResetResponse:
+    return await backend_service.reset_user_password(payload)
 
 
 @router.get(

@@ -237,6 +237,7 @@ class P02LoginErrorScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final state = PecoxScope.of(context);
     return Scaffold(
       backgroundColor: AppColors.white,
       body: SafeArea(
@@ -246,16 +247,19 @@ class P02LoginErrorScreen extends StatelessWidget {
             children: [
               const _BrandBadge(subtitle: 'Verifica tus datos'),
               const SizedBox(height: 36),
-              const P2FormField(
+              P2FormField(
                 label: 'CORREO ELECTRÓNICO',
-                initialValue: 'luis@pecox.app',
+                initialValue: state.lastAttemptedEmail,
+                hintText: 'tu-correo@dominio.com',
+                readOnly: true,
               ),
               const SizedBox(height: 16),
               const P2FormField(
                 label: 'CONTRASEÑA',
-                initialValue: 'Contraseña incorrecta',
+                initialValue: 'Credenciales incorrectas',
+                readOnly: true,
                 isError: true,
-                helperText: 'Te quedan 2 intentos antes del bloqueo temporal.',
+                helperText: 'Verifica tu clave o restablécela con tu documento.',
               ),
               const SizedBox(height: 28),
               GcPillButton(
@@ -263,6 +267,13 @@ class P02LoginErrorScreen extends StatelessWidget {
                 isPrimary: true,
                 onPressed: () => Navigator.of(context).pushReplacementNamed(
                   AppRoutes.p01Login,
+                ),
+              ),
+              const SizedBox(height: 12),
+              GcPillButton(
+                label: 'Restablecer contraseña',
+                onPressed: () => Navigator.of(context).pushReplacementNamed(
+                  AppRoutes.p03RecoverPassword,
                 ),
               ),
             ],
@@ -273,9 +284,112 @@ class P02LoginErrorScreen extends StatelessWidget {
   }
 }
 
-/// 03 Recuperar contraseña (886:629)
-class P03RecoverPasswordScreen extends StatelessWidget {
+/// 03 Recuperar y restablecer contraseña verificando Correo + Documento (886:629)
+class P03RecoverPasswordScreen extends StatefulWidget {
   const P03RecoverPasswordScreen({super.key});
+
+  @override
+  State<P03RecoverPasswordScreen> createState() =>
+      _P03RecoverPasswordScreenState();
+}
+
+class _P03RecoverPasswordScreenState extends State<P03RecoverPasswordScreen> {
+  static const List<P2DropdownOption> _docOptions = [
+    P2DropdownOption(
+      value: 'DNI',
+      label: 'DNI · Documento Nacional de Identidad',
+    ),
+    P2DropdownOption(
+      value: 'CE',
+      label: 'CE · Carné de Extranjería',
+    ),
+    P2DropdownOption(
+      value: 'PASAPORTE',
+      label: 'Pasaporte',
+    ),
+  ];
+
+  late final TextEditingController _emailCtrl;
+  final TextEditingController _dniCtrl = TextEditingController();
+  final TextEditingController _newPassCtrl = TextEditingController();
+  final TextEditingController _confirmCtrl = TextEditingController();
+  String _docType = 'DNI';
+  bool _obscureNew = true;
+  bool _obscureConfirm = true;
+  bool _submitting = false;
+  String? _emailErr;
+  String? _dniErr;
+  String? _passErr;
+  String? _confirmErr;
+
+  @override
+  void initState() {
+    super.initState();
+    _emailCtrl = TextEditingController(
+      text: PecoxController.instance.lastAttemptedEmail,
+    );
+  }
+
+  @override
+  void dispose() {
+    _emailCtrl.dispose();
+    _dniCtrl.dispose();
+    _newPassCtrl.dispose();
+    _confirmCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submitReset() async {
+    if (_submitting) return;
+    final email = _emailCtrl.text.trim().toLowerCase();
+    final dni = _dniCtrl.text.trim().toUpperCase();
+    final newPass = _newPassCtrl.text.trim();
+    final confirm = _confirmCtrl.text.trim();
+
+    final validPass = newPass.length >= 8 &&
+        RegExp(r'[A-Z]').hasMatch(newPass) &&
+        RegExp(r'\d').hasMatch(newPass);
+
+    setState(() {
+      _emailErr = !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)
+          ? 'Ingresa un correo electrónico válido.'
+          : null;
+      _dniErr = !RegExp(r'^[A-Za-z0-9]{6,12}$').hasMatch(dni)
+          ? 'Ingresa el número de documento con el que te registraste.'
+          : null;
+      _passErr = validPass
+          ? null
+          : 'Mínimo 8 caracteres, al menos una mayúscula y un número.';
+      _confirmErr =
+          newPass != confirm ? 'Las contraseñas no coinciden.' : null;
+    });
+
+    if (_emailErr != null ||
+        _dniErr != null ||
+        _passErr != null ||
+        _confirmErr != null) {
+      return;
+    }
+
+    setState(() => _submitting = true);
+    final err = await PecoxScope.of(context).resetCitizenPassword(
+      email: email,
+      docType: _docType,
+      dni: dni,
+      newPassword: newPass,
+    );
+    if (!mounted) return;
+    setState(() => _submitting = false);
+
+    if (err != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(err)),
+      );
+      return;
+    }
+
+    Navigator.of(context).pushReplacementNamed(AppRoutes.p04LinkSent);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -286,47 +400,121 @@ class P03RecoverPasswordScreen extends StatelessWidget {
           const P2Header(title: 'Recuperar contraseña'),
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(36, 36, 36, 24),
+              padding: const EdgeInsets.fromLTRB(26, 16, 26, 24),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    '@',
-                    style: GoogleFonts.montserrat(
-                      fontSize: 48,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.green,
+                  Center(
+                    child: Container(
+                      width: 64,
+                      height: 64,
+                      decoration: const BoxDecoration(
+                        color: AppColors.pointsCard,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.lock_reset_rounded,
+                        size: 34,
+                        color: AppColors.green,
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 24),
-                  Text(
-                    'Recupera el acceso',
-                    style: GoogleFonts.montserrat(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.navy,
+                  const SizedBox(height: 16),
+                  Center(
+                    child: Text(
+                      'Restablece tu acceso',
+                      style: GoogleFonts.montserrat(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.navy,
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 8),
                   Text(
-                    'Ingresa el correo asociado a tu cuenta y enviaremos un enlace seguro.',
+                    'Confirma tu correo y el documento con el que registraste tu cuenta para guardar una nueva contraseña.',
                     textAlign: TextAlign.center,
                     style: GoogleFonts.inter(
                       fontSize: 13,
                       color: AppColors.muted,
                     ),
                   ),
-                  const SizedBox(height: 28),
-                  const P2FormField(
-                    label: 'CORREO ELECTRÓNICO',
-                    initialValue: 'correo@ejemplo.com',
+                  const SizedBox(height: 22),
+                  P2FormField(
+                    label: 'CORREO ELECTRÓNICO REGISTRADO',
+                    hintText: 'tu-correo@dominio.com',
+                    keyboardType: TextInputType.emailAddress,
+                    controller: _emailCtrl,
+                    isError: _emailErr != null,
+                    helperText: _emailErr,
                   ),
-                  const SizedBox(height: 28),
-                  GcPillButton(
-                    label: 'Enviar enlace',
-                    isPrimary: true,
-                    onPressed: () => Navigator.of(context).pushNamed(
-                      AppRoutes.p04LinkSent,
+                  const SizedBox(height: 14),
+                  P2DropdownField(
+                    label: 'TIPO DE DOCUMENTO',
+                    value: _docType,
+                    options: _docOptions,
+                    onChanged: (val) => setState(() => _docType = val),
+                  ),
+                  const SizedBox(height: 14),
+                  P2FormField(
+                    label: 'NÚMERO DE DOCUMENTO REGISTRADO',
+                    hintText: _docType == 'DNI'
+                        ? '8 dígitos de tu DNI'
+                        : 'Número de documento',
+                    keyboardType: _docType == 'PASAPORTE'
+                        ? TextInputType.text
+                        : TextInputType.number,
+                    controller: _dniCtrl,
+                    isError: _dniErr != null,
+                    helperText: _dniErr,
+                  ),
+                  const SizedBox(height: 14),
+                  P2FormField(
+                    label: 'NUEVA CONTRASEÑA',
+                    hintText: 'Mínimo 8 caracteres, 1 mayúscula y 1 número',
+                    controller: _newPassCtrl,
+                    obscureText: _obscureNew,
+                    isError: _passErr != null,
+                    helperText: _passErr,
+                    trailingWidget: InkWell(
+                      onTap: () =>
+                          setState(() => _obscureNew = !_obscureNew),
+                      child: Icon(
+                        _obscureNew
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                        size: 20,
+                        color: AppColors.muted,
+                      ),
                     ),
+                  ),
+                  const SizedBox(height: 14),
+                  P2FormField(
+                    label: 'CONFIRMAR NUEVA CONTRASEÑA',
+                    hintText: 'Repite tu nueva contraseña',
+                    controller: _confirmCtrl,
+                    obscureText: _obscureConfirm,
+                    isError: _confirmErr != null,
+                    helperText: _confirmErr,
+                    trailingWidget: InkWell(
+                      onTap: () =>
+                          setState(() => _obscureConfirm = !_obscureConfirm),
+                      child: Icon(
+                        _obscureConfirm
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                        size: 20,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  GcPillButton(
+                    label: _submitting
+                        ? 'Actualizando contraseña...'
+                        : 'Guardar nueva contraseña',
+                    isPrimary: true,
+                    onPressed: _submitReset,
                   ),
                 ],
               ),
@@ -338,33 +526,40 @@ class P03RecoverPasswordScreen extends StatelessWidget {
   }
 }
 
-/// 04 Enlace enviado (886:642)
+/// 04 Confirmación de contraseña restablecida (886:642)
 class P04LinkSentScreen extends StatelessWidget {
   const P04LinkSentScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final email = PecoxScope.of(context).lastResetEmail;
     return Scaffold(
       backgroundColor: AppColors.white,
       body: Column(
         children: [
-          const P2Header(title: 'Revisa tu correo'),
+          const P2Header(title: 'Acceso actualizado', showBack: false),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(36, 48, 36, 24),
               child: Column(
                 children: [
-                  Text(
-                    '✓',
-                    style: GoogleFonts.montserrat(
-                      fontSize: 48,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.green,
+                  Container(
+                    width: 72,
+                    height: 72,
+                    decoration: const BoxDecoration(
+                      gradient: AppGradients.ecoWalletGradient,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.check_rounded,
+                      size: 40,
+                      color: AppColors.white,
                     ),
                   ),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 24),
                   Text(
-                    'Enlace enviado',
+                    '¡Contraseña actualizada!',
+                    textAlign: TextAlign.center,
                     style: GoogleFonts.montserrat(
                       fontSize: 22,
                       fontWeight: FontWeight.w700,
@@ -373,29 +568,24 @@ class P04LinkSentScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'Enviamos las instrucciones a luis@pecox.app. El enlace vence en 15 minutos.',
+                    email.isNotEmpty
+                        ? 'La clave de $email fue restablecida de forma segura en PECOX. Ya puedes iniciar sesión.'
+                        : 'Tu contraseña ha sido actualizada de forma segura. Ya puedes iniciar sesión.',
                     textAlign: TextAlign.center,
                     style: GoogleFonts.inter(
                       fontSize: 13,
+                      height: 1.45,
                       color: AppColors.muted,
                     ),
                   ),
                   const SizedBox(height: 36),
                   GcPillButton(
-                    label: 'Volver a iniciar sesión',
+                    label: 'Ir a iniciar sesión',
                     isPrimary: true,
-                    onPressed: () => Navigator.of(context).pushReplacementNamed(
+                    onPressed: () => Navigator.of(context).pushNamedAndRemoveUntil(
                       AppRoutes.p01Login,
+                      (_) => false,
                     ),
-                  ),
-                  const SizedBox(height: 14),
-                  GcPillButton(
-                    label: 'Reenviar correo',
-                    onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Correo reenviado')),
-                      );
-                    },
                   ),
                 ],
               ),

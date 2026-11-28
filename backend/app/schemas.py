@@ -20,6 +20,19 @@ class RegisterRequest(BaseModel):
     password: str = Field(..., min_length=8)
 
 
+class PasswordResetRequest(BaseModel):
+    email: str = Field(..., examples=["usuario@correo.com"])
+    doc_type: Literal["DNI", "CE", "PASAPORTE"] = "DNI"
+    dni: str = Field(..., pattern=r"^[A-Za-z0-9]{6,12}$", examples=["74859612"])
+    new_password: str = Field(..., min_length=8)
+
+
+class PasswordResetResponse(BaseModel):
+    success: bool
+    email: str
+    message: str
+
+
 class UserPermissions(BaseModel):
     can_view_internal_sgc: bool
     can_register_experience: bool

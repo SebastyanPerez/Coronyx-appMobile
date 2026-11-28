@@ -17,9 +17,9 @@ RUN pip install --upgrade pip && \
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 
-# 3. Pre-descargar únicamente los pesos limpios de prithivMLmods/Trash-Net (354.4 MB)
-#    durante el build para que en Railway arranque en ~1.5 segundos sin descargas en vivo.
-RUN python -c "from transformers import AutoImageProcessor, SiglipForImageClassification; AutoImageProcessor.from_pretrained('prithivMLmods/Trash-Net'); SiglipForImageClassification.from_pretrained('prithivMLmods/Trash-Net')"
+# 3. Pre-descargar únicamente los pesos safetensors de TinyCLIP Open-Set (317 MB)
+#    durante el build para que en Railway arranque en ~1 segundo usando ~160 MB RAM.
+RUN python -c "from transformers import CLIPModel, CLIPProcessor; CLIPProcessor.from_pretrained('wkcn/TinyCLIP-ViT-39M-16-Text-19M-YFCC15M'); CLIPModel.from_pretrained('wkcn/TinyCLIP-ViT-39M-16-Text-19M-YFCC15M', use_safetensors=True)"
 
 # 4. Copiar código fuente del backend
 COPY app ./app

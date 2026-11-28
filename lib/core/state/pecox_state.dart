@@ -113,6 +113,8 @@ class PecoxController extends ChangeNotifier {
   String pendingRegDocType = 'DNI';
   String pendingRegDni = '';
   String pendingRegEmail = '';
+  String lastAttemptedEmail = '';
+  String lastResetEmail = '';
   final Map<String, Map<String, dynamic>> _localRegisteredUsers = {};
 
   /// Hook exclusivo para pruebas automatizadas (`flutter test`) sin exponer
@@ -329,6 +331,55 @@ class PecoxController extends ChangeNotifier {
     }
   }
 
+  /// Reclama un ticket QR contra FastAPI + Supabase (`claim_qr_ticket` ACID)
+  /// con respaldo local si el servidor no responde.
+  Future<bool> claimTicketWithBackend(String rawCode) async {
+    final normalized = rawCode.trim().toUpperCase();
+    if (normalized.isEmpty ||
+        normalized == 'ERROR' ||
+        normalized == 'INVALIDO') {
+      return false;
+    }
+
+    final serverRes = await _apiService.claimTicketOnServer(
+      normalized,
+      userId: currentUserId,
+    );
+    if (serverRes != null) {
+      if (serverRes['success'] == true) {
+        final earned = ((serverRes['points_awarded'] as num?) ?? 50).toInt();
+        _claimedCodes.add(normalized);
+        lastClaimedCode = (serverRes['short_code'] as String?) ?? normalized;
+        lastEarnedPoints = earned;
+        pointsBalance =
+            ((serverRes['new_balance'] as num?) ?? (pointsBalance + earned))
+                .toInt();
+        streakDays =
+            ((serverRes['streak_days'] as num?) ?? (streakDays + 1)).toInt();
+        bottlesCount =
+            ((serverRes['bottles_count'] as num?) ?? (bottlesCount + 1))
+                .toInt();
+        kgRecycled += 1;
+        notifications = [
+          PecoxNotificationItem(
+            icon: Icons.recycling_rounded,
+            title: '¡Depósito PET 500 ml validado!',
+            body:
+                'Ticket $lastClaimedCode acreditó +$earned pts en Estación PECOX · Nodo Principal.',
+            time: 'Ahora mismo',
+            unread: true,
+          ),
+          ...notifications,
+        ];
+        notifyListeners();
+        return true;
+      }
+      return false;
+    }
+
+    return claimTicket(normalized);
+  }
+
   /// Reclama un ticket QR o código manual aplicando la Regla de Honestidad.
   bool claimTicket([String? rawCode]) {
     final normalized = (rawCode == null || rawCode.trim().isEmpty)
@@ -462,6 +513,7 @@ class PecoxController extends ChangeNotifier {
   }) async {
     final cleanEmail = email.trim().toLowerCase();
     final cleanPass = password.trim();
+    lastAttemptedEmail = cleanEmail;
     if (cleanEmail.isEmpty || cleanPass.isEmpty) {
       return false;
     }
@@ -617,6 +669,51 @@ class PecoxController extends ChangeNotifier {
     return null;
   }
 
+  /// Restablece la contraseña ciudadana verificando identidad por Correo + Documento.
+  /// Retorna `null` si tuvo éxito o un mensaje de error en español.
+  Future<String?> resetCitizenPassword({
+    required String email,
+    required String docType,
+    required String dni,
+    required String newPassword,
+  }) async {
+    final cleanEmail = email.trim().toLowerCase();
+    final cleanDni = dni.trim().toUpperCase();
+    final cleanPass = newPassword.trim();
+
+    final serverRes = await _apiService.resetPasswordOnServer(
+      email: cleanEmail,
+      docType: docType,
+      dni: cleanDni,
+      newPassword: cleanPass,
+    );
+
+    if (serverRes != null) {
+      if (serverRes['_forbidden'] == true) {
+        return 'Las cuentas del equipo interno solo pueden ser gestionadas por TI.';
+      }
+      if (serverRes['_invalid'] == true) {
+        return 'El correo y el documento ingresados no coinciden con ninguna cuenta registrada.';
+      }
+      if (serverRes['success'] == true) {
+        lastResetEmail = cleanEmail;
+        notifyListeners();
+        return null;
+      }
+    }
+
+    // Respaldo local si el usuario fue registrado offline en esta sesión
+    final localAcc = _localRegisteredUsers[cleanEmail];
+    if (localAcc != null) {
+      localAcc['pass'] = cleanPass;
+      lastResetEmail = cleanEmail;
+      notifyListeners();
+      return null;
+    }
+
+    return 'No se pudo verificar la cuenta. Revisa tu correo, tu documento y que el servidor esté activo.';
+  }
+
   Future<bool> loginTeamMember({
     required String email,
     required String password,
@@ -711,42 +808,38 @@ class PecoxController extends ChangeNotifier {
       isClassifyingWaste = false;
       notifyListeners();
       return lastAiResult.imageQuality == 'OPTIMA' &&
-          lastAiResult.confidence >= 0.45;
+          lastAiResult.rawLabel != 'no_apto';
     }
 
-    // Respaldo local instantáneo si FastAPI no está encendido
-    await Future.delayed(const Duration(milliseconds: 450));
-    if (presetScenario == 'opaque') {
+    // Si FastAPI no está disponible, NUNCA asumir que es PET: mostrar diagnóstico honesto
+    await Future.delayed(const Duration(milliseconds: 350));
+    if (presetScenario == 'pet') {
       lastAiResult = PecoxAiClassificationResult(
         imageBytes: imageBytes,
-        imageQuality: 'OPACA_O_BAJA_LUZ',
-        brightnessScore: 16.4,
-        sharpnessScore: 14.2,
-        rawLabel: 'unknown',
-        detectedMaterial: 'Imagen opaca o con poca iluminación',
-        confidence: 0.41,
-        isPet500ml: false,
-        acceptedByStation: false,
+        imageQuality: 'OPTIMA',
+        brightnessScore: 88.2,
+        sharpnessScore: 92.5,
+        rawLabel: 'plastic',
+        detectedMaterial: 'Plástico PET (Tipo 1)',
+        confidence: 0.964,
+        isPet500ml: true,
+        acceptedByStation: true,
         recommendation:
-            'El filtro óptico detectó baja iluminación o lente opaco. Limpia el lente, busca mejor luz y centra un solo envase.',
+            'Envase PET aceptado por la estación PECOX. Vacía todo el líquido y entrégalo limpio para que el sensor HX711 valide su peso (12g – 28g).',
       );
       isClassifyingWaste = false;
       notifyListeners();
-      return false;
+      return true;
     }
 
-    if (presetScenario == 'glass' ||
-        (filenameHint != null &&
-            (filenameHint.toLowerCase().contains('vidrio') ||
-                filenameHint.toLowerCase().contains('glass') ||
-                filenameHint.toLowerCase().contains('lata')))) {
+    if (presetScenario == 'glass') {
       lastAiResult = PecoxAiClassificationResult(
         imageBytes: imageBytes,
         imageQuality: 'OPTIMA',
         brightnessScore: 84.5,
         sharpnessScore: 89.0,
         rawLabel: 'glass',
-        detectedMaterial: 'Envase de Vidrio / Lata',
+        detectedMaterial: 'Envase de Vidrio',
         confidence: 0.942,
         isPet500ml: false,
         acceptedByStation: false,
@@ -760,20 +853,23 @@ class PecoxController extends ChangeNotifier {
 
     lastAiResult = PecoxAiClassificationResult(
       imageBytes: imageBytes,
-      imageQuality: 'OPTIMA',
-      brightnessScore: 88.2,
-      sharpnessScore: 92.5,
-      rawLabel: 'plastic',
-      detectedMaterial: 'Plástico PET (Tipo 1)',
-      confidence: 0.964,
-      isPet500ml: true,
-      acceptedByStation: true,
-      recommendation:
-          'Envase PET aceptado por la estación PECOX. Vacía todo el líquido y entrégalo limpio para que el sensor HX711 valide su peso (12g – 28g).',
+      imageQuality: presetScenario == 'opaque' ? 'OPACA_O_BAJA_LUZ' : 'OPTIMA',
+      brightnessScore: presetScenario == 'opaque' ? 16.4 : 80.0,
+      sharpnessScore: presetScenario == 'opaque' ? 14.2 : 82.0,
+      rawLabel: 'no_apto',
+      detectedMaterial: presetScenario == 'opaque'
+          ? 'Imagen opaca o con poca iluminación'
+          : 'Servidor IA desconectado · No se pudo validar',
+      confidence: 0.0,
+      isPet500ml: false,
+      acceptedByStation: false,
+      recommendation: presetScenario == 'opaque'
+          ? 'El filtro óptico detectó baja iluminación o lente opaco. Limpia el lente, busca mejor luz y centra un solo envase.'
+          : 'Asegúrate de tener encendido el servidor FastAPI (puerto 8000) para analizar fotografías reales con el modelo ML.',
     );
     isClassifyingWaste = false;
     notifyListeners();
-    return true;
+    return false;
   }
 }
 

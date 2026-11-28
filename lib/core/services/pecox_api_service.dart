@@ -28,7 +28,7 @@ class PecoxApiService {
               'user_id': ?userId,
             }),
           )
-          .timeout(const Duration(seconds: 4));
+          .timeout(const Duration(seconds: 12));
 
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
@@ -53,7 +53,7 @@ class PecoxApiService {
               'user_id': ?userId,
             }),
           )
-          .timeout(const Duration(seconds: 4));
+          .timeout(const Duration(seconds: 12));
 
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
@@ -75,7 +75,7 @@ class PecoxApiService {
             headers: const {'Content-Type': 'application/json'},
             body: jsonEncode({'email': email, 'password': password}),
           )
-          .timeout(const Duration(seconds: 3));
+          .timeout(const Duration(seconds: 15));
 
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
@@ -109,7 +109,7 @@ class PecoxApiService {
               'password': password,
             }),
           )
-          .timeout(const Duration(seconds: 6));
+          .timeout(const Duration(seconds: 15));
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         return jsonDecode(response.body) as Map<String, dynamic>;
@@ -119,6 +119,41 @@ class PecoxApiService {
       }
       if (response.statusCode >= 400) {
         return {'_error': response.body};
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>?> resetPasswordOnServer({
+    required String email,
+    String docType = 'DNI',
+    required String dni,
+    required String newPassword,
+  }) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/auth/reset-password'),
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'email': email,
+              'doc_type': docType,
+              'dni': dni,
+              'new_password': newPassword,
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      }
+      if (response.statusCode == 403) {
+        return const {'_forbidden': true};
+      }
+      if (response.statusCode >= 400) {
+        return const {'_invalid': true};
       }
       return null;
     } catch (_) {
@@ -141,7 +176,7 @@ class PecoxApiService {
             },
             body: jsonEncode({'new_role': newRole}),
           )
-          .timeout(const Duration(seconds: 3));
+          .timeout(const Duration(seconds: 15));
 
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;

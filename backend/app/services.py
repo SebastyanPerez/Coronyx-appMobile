@@ -13,6 +13,8 @@ from .schemas import (
     IssueTicketRequest,
     IssueTicketResponse,
     LoginRequest,
+    PasswordResetRequest,
+    PasswordResetResponse,
     RedeemRewardRequest,
     RedeemRewardResponse,
     RegisterRequest,
@@ -608,6 +610,101 @@ class PecoxBackendService:
                 }
             )
             return AuthSessionResponse(access_token=token, user=user_resp)
+
+    async def reset_user_password(
+        self, req: PasswordResetRequest
+    ) -> PasswordResetResponse:
+        import hashlib as _hl
+
+        email = req.email.strip().lower()
+        clean_dni = req.dni.strip().upper()
+        expected_db_dni = (
+            clean_dni
+            if len(clean_dni) == 8 and clean_dni.isdigit()
+            else str(
+                int(
+                    _hl.sha256(f"{req.doc_type}:{clean_dni}".encode()).hexdigest()[:12],
+                    16,
+                )
+                % 90_000_000
+                + 10_000_000
+            )
+        )
+
+        sb_profile = None
+        if settings.has_supabase:
+            try:
+                async with httpx.AsyncClient(timeout=8.0) as client:
+                    r = await client.get(
+                        f"{settings.SUPABASE_URL}/rest/v1/profiles",
+                        headers=self._supabase_headers(),
+                        params={"email": f"eq.{email}", "limit": "1"},
+                    )
+                    if r.status_code == 200:
+                        rows = r.json()
+                        if isinstance(rows, list) and rows:
+                            sb_profile = rows[0]
+            except Exception:
+                sb_profile = None
+
+        with self._lock:
+            acc = self._accounts.get(email)
+
+        target = sb_profile or acc
+        if not target:
+            raise HTTPException(
+                status_code=400,
+                detail="VERIFICACION_FALLIDA",
+            )
+
+        role = str(target.get("role", "ciudadano"))
+        if role != "ciudadano":
+            raise HTTPException(
+                status_code=403,
+                detail="SOLO_CUENTAS_CIUDADANAS",
+            )
+
+        stored_dni = str(target.get("dni", "")).strip().upper()
+        if stored_dni not in (clean_dni, expected_db_dni):
+            raise HTTPException(
+                status_code=400,
+                detail="VERIFICACION_FALLIDA",
+            )
+
+        new_hash = hash_password(req.new_password.strip())
+
+        if settings.has_supabase and sb_profile is not None and "password_hash" in sb_profile:
+            try:
+                async with httpx.AsyncClient(timeout=8.0) as client:
+                    await client.patch(
+                        f"{settings.SUPABASE_URL}/rest/v1/profiles",
+                        headers=self._supabase_headers(),
+                        params={"id": f"eq.{sb_profile['id']}"},
+                        json={"password_hash": new_hash},
+                    )
+            except Exception:
+                pass
+
+        with self._lock:
+            merged = {
+                "id": str(target.get("id", uuid.uuid4())),
+                "full_name": str(target.get("full_name", "Ciudadano PECOX")),
+                "email": email,
+                "dni": stored_dni,
+                "role": "ciudadano",
+                "area": "ninguna",
+                "points_balance": int(target.get("points_balance", 0)),
+                "streak_days": int(target.get("streak_days", 0)),
+                "bottles_count": int(target.get("bottles_count", 0)),
+                "password_hash": new_hash,
+            }
+            self._accounts[email] = merged
+
+        return PasswordResetResponse(
+            success=True,
+            email=email,
+            message="Contraseña actualizada correctamente.",
+        )
 
     def get_user_by_email(self, email: str) -> UserProfileResponse:
         with self._lock:
