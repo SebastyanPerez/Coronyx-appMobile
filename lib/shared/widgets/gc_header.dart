@@ -1,11 +1,11 @@
-import 'package:flutter_svg/flutter_svg.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/router/app_routes.dart';
 import '../../core/state/pecox_state.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
 
-/// Encabezado superior estándar de las pantallas PECOX GC con indicador de rol y cierre de sesión.
+/// Encabezado superior moderno de las pantallas PECOX GC con indicador de rol y cierre de sesión.
 class GcHeader extends StatelessWidget {
   const GcHeader({
     super.key,
@@ -22,7 +22,10 @@ class GcHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = PecoxScope.of(context);
     return Container(
-      color: AppColors.header,
+      decoration: const BoxDecoration(
+        color: AppColors.white,
+        border: Border(bottom: BorderSide(color: AppColors.borderLight)),
+      ),
       child: SafeArea(
         bottom: false,
         child: Container(
@@ -44,20 +47,23 @@ class GcHeader extends StatelessWidget {
                     );
                   }
                 },
-                borderRadius: BorderRadius.circular(AppRadii.sm),
-                child: SizedBox(
-                  width: 36,
-                  height: 40,
-                  child: Center(
-                    child: SvgPicture.asset(
-                      'assets/icons/icon_back.svg',
-                      width: 22,
-                      height: 22,
-                    ),
+                borderRadius: BorderRadius.circular(AppRadii.pill),
+                child: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: AppColors.canvasBg,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppColors.borderLight),
+                  ),
+                  child: const Icon(
+                    LucideIcons.chevronLeft,
+                    size: 20,
+                    color: AppColors.navy,
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   title,
@@ -69,19 +75,20 @@ class GcHeader extends StatelessWidget {
               if (state.isAuthenticated && state.isTeamRole) ...[
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
+                    horizontal: 10,
                     vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.mint,
+                    color: AppColors.pointsCard,
                     borderRadius: BorderRadius.circular(AppRadii.pill),
+                    border: Border.all(color: AppColors.borderSage),
                   ),
                   child: Text(
                     state.roleDisplayBadge,
-                    style: AppTypography.cardEyebrow,
+                    style: AppTypography.cardEyebrow.copyWith(fontSize: 10),
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 InkWell(
                   onTap: () {
                     state.logout();
@@ -90,12 +97,17 @@ class GcHeader extends StatelessWidget {
                       (_) => false,
                     );
                   },
-                  borderRadius: BorderRadius.circular(AppRadii.sm),
-                  child: const Padding(
-                    padding: EdgeInsets.all(6),
-                    child: Icon(
-                      Icons.logout_rounded,
-                      size: 20,
+                  borderRadius: BorderRadius.circular(AppRadii.pill),
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: const BoxDecoration(
+                      color: AppColors.statusErrorBg,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      LucideIcons.logOut,
+                      size: 17,
                       color: AppColors.statusError,
                     ),
                   ),

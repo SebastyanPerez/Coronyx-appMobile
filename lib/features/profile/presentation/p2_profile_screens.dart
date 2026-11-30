@@ -1,4 +1,5 @@
 import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../core/router/app_routes.dart';
 import '../../../core/state/pecox_state.dart';
@@ -143,7 +144,7 @@ class P26ProfileScreen extends StatelessWidget {
                     children: [
                       Expanded(
                         child: _ProfileStatCard(
-                          icon: Icons.stars_rounded,
+                          icon: LucideIcons.sparkles,
                           iconColor: AppColors.statusWarning,
                           iconBg: AppColors.statusWarningBg,
                           value: '${state.pointsBalance}',
@@ -153,7 +154,7 @@ class P26ProfileScreen extends StatelessWidget {
                       const SizedBox(width: 10),
                       Expanded(
                         child: _ProfileStatCard(
-                          icon: Icons.local_drink_rounded,
+                          icon: LucideIcons.recycle,
                           iconColor: AppColors.green,
                           iconBg: AppColors.pointsCard,
                           value: '${state.bottlesCount}',
@@ -163,7 +164,7 @@ class P26ProfileScreen extends StatelessWidget {
                       const SizedBox(width: 10),
                       Expanded(
                         child: _ProfileStatCard(
-                          icon: Icons.eco_rounded,
+                          icon: LucideIcons.leaf,
                           iconColor: AppColors.greenLight,
                           iconBg: AppColors.pointsCard,
                           value: '${state.kgRecycled} kg',
@@ -174,7 +175,7 @@ class P26ProfileScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 18),
                   _ProfileMenuTile(
-                    icon: Icons.library_books_rounded,
+                    icon: LucideIcons.bookOpen,
                     label: 'Centro de conocimiento PECOX (GC)',
                     isHighlighted: true,
                     onTap: () => Navigator.of(context).pushNamed(
@@ -183,7 +184,7 @@ class P26ProfileScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 10),
                   _ProfileMenuTile(
-                    icon: Icons.confirmation_number_rounded,
+                    icon: LucideIcons.ticket,
                     label: 'Mis canjes',
                     onTap: () => Navigator.of(context).pushNamed(
                       AppRoutes.p25MyRedemptions,
@@ -191,7 +192,7 @@ class P26ProfileScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 10),
                   _ProfileMenuTile(
-                    icon: Icons.emoji_events_rounded,
+                    icon: LucideIcons.trophy,
                     label: 'Logros y ranking',
                     onTap: () => Navigator.of(context).pushNamed(
                       AppRoutes.p31Achievements,
@@ -199,7 +200,7 @@ class P26ProfileScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 10),
                   _ProfileMenuTile(
-                    icon: Icons.menu_book_rounded,
+                    icon: LucideIcons.leaf,
                     label: 'Educación ambiental PET',
                     onTap: () => Navigator.of(context).pushNamed(
                       AppRoutes.p32EnvironmentalEd,
@@ -207,7 +208,7 @@ class P26ProfileScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 10),
                   _ProfileMenuTile(
-                    icon: Icons.edit_rounded,
+                    icon: LucideIcons.user,
                     label: 'Editar perfil',
                     onTap: () => Navigator.of(context).pushNamed(
                       AppRoutes.p27EditProfile,
@@ -215,7 +216,7 @@ class P26ProfileScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 10),
                   _ProfileMenuTile(
-                    icon: Icons.logout_rounded,
+                    icon: LucideIcons.logOut,
                     label: 'Cerrar sesión',
                     isDestructive: true,
                     onTap: () => _showLogoutSheet(context),

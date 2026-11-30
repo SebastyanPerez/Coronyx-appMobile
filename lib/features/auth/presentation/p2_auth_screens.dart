@@ -1,10 +1,13 @@
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../core/router/app_routes.dart';
 import '../../../core/state/pecox_state.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../shared/widgets/gc_pill_button.dart';
 import '../../../shared/widgets/p2_common_widgets.dart';
+import '../../../shared/widgets/pecox_surface_card.dart';
 
 class _BrandBadge extends StatelessWidget {
   const _BrandBadge({required this.subtitle});
@@ -15,33 +18,40 @@ class _BrandBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
         Container(
-          width: 76,
-          height: 76,
-          decoration: const BoxDecoration(
+          width: 78,
+          height: 78,
+          decoration: BoxDecoration(
             gradient: AppGradients.ecoWalletGradient,
             shape: BoxShape.circle,
+            boxShadow: AppShadows.heroShadow,
+            border: Border.all(
+              color: AppColors.mintGlow.withValues(alpha: 0.5),
+              width: 2,
+            ),
           ),
           alignment: Alignment.center,
           child: const Icon(
-            Icons.recycling_rounded,
-            size: 38,
+            LucideIcons.recycle,
+            size: 36,
             color: AppColors.white,
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         Text(
           'PECOX',
-          style: GoogleFonts.montserrat(
+          style: GoogleFonts.plusJakartaSans(
             fontSize: 32,
-            fontWeight: FontWeight.w700,
-            color: AppColors.green,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.6,
+            color: AppColors.emeraldDeep,
           ),
         ),
         const SizedBox(height: 4),
         Text(
           subtitle,
+          textAlign: TextAlign.center,
           style: GoogleFonts.inter(
             fontSize: 14,
             color: AppColors.muted,
@@ -106,125 +116,236 @@ class _P01LoginScreenState extends State<P01LoginScreen> {
     );
   }
 
-  void _showSocialNotice(String provider) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Acceso con $provider próximamente. Inicia sesión con tu correo o toca "Regístrate".',
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.white,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(32, 16, 32, 24),
-          child: Column(
-            children: [
-              const _BrandBadge(subtitle: 'Inicia sesión para continuar'),
-              const SizedBox(height: 36),
-              P2FormField(
-                label: 'CORREO ELECTRÓNICO',
-                hintText: 'tu-correo@dominio.com',
-                keyboardType: TextInputType.emailAddress,
-                controller: _emailCtrl,
-              ),
-              const SizedBox(height: 16),
-              P2FormField(
-                label: 'CONTRASEÑA',
-                hintText: 'Ingresa tu contraseña',
-                controller: _passCtrl,
-                obscureText: _obscurePassword,
-                trailingWidget: InkWell(
-                  onTap: () =>
-                      setState(() => _obscurePassword = !_obscurePassword),
-                  child: Icon(
-                    _obscurePassword
-                        ? Icons.visibility_outlined
-                        : Icons.visibility_off_outlined,
-                    size: 20,
-                    color: AppColors.muted,
-                  ),
+      backgroundColor: AppColors.canvasBg,
+      body: SingleChildScrollView(
+        child: Column(
+          children: [
+            // Hero superior Eco-Fintech
+            Container(
+              width: double.infinity,
+              decoration: const BoxDecoration(
+                gradient: AppGradients.splashDarkGradient,
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(32),
                 ),
               ),
-              const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerRight,
-                child: InkWell(
-                  onTap: () => Navigator.of(context).pushNamed(
-                    AppRoutes.p03RecoverPassword,
-                  ),
-                  child: Text(
-                    '¿Olvidaste tu contraseña?',
-                    style: GoogleFonts.inter(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.green,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              GcPillButton(
-                label: _submitting ? 'Verificando acceso...' : 'Iniciar sesión',
-                isPrimary: true,
-                onPressed: _handleLogin,
-              ),
-              const SizedBox(height: 18),
-              Text(
-                'o continuar con',
-                style: GoogleFonts.inter(fontSize: 12, color: AppColors.muted),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: GcPillButton(
-                      label: 'Google',
-                      onPressed: () => _showSocialNotice('Google'),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: GcPillButton(
-                      label: 'Facebook',
-                      onPressed: () => _showSocialNotice('Facebook'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 28),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    '¿No tienes cuenta? ',
-                    style: GoogleFonts.inter(
-                      fontSize: 14,
-                      color: AppColors.muted,
-                    ),
-                  ),
-                  InkWell(
-                    onTap: () => Navigator.of(context).pushNamed(
-                      AppRoutes.p05RegisterPersonal,
-                    ),
-                    child: Text(
-                      'Regístrate',
-                      style: GoogleFonts.inter(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.green,
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 36),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 76,
+                        height: 76,
+                        decoration: BoxDecoration(
+                          color: AppColors.white.withValues(alpha: 0.12),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: AppColors.mintGlow.withValues(alpha: 0.55),
+                            width: 1.8,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.mintGlow.withValues(alpha: 0.18),
+                              blurRadius: 24,
+                            ),
+                          ],
+                        ),
+                        child: const Icon(
+                          LucideIcons.recycle,
+                          size: 36,
+                          color: AppColors.white,
+                        ),
+                      )
+                          .animate()
+                          .scale(
+                            begin: const Offset(0.88, 0.88),
+                            end: const Offset(1.0, 1.0),
+                            duration: 380.ms,
+                            curve: Curves.easeOutBack,
+                          )
+                          .fadeIn(duration: 320.ms),
+                      const SizedBox(height: 14),
+                      Text(
+                        'PECOX',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 32,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.4,
+                          color: AppColors.white,
+                        ),
                       ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Inicia sesión para continuar',
+                        style: GoogleFonts.inter(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.mintGlow,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 22, 22, 28),
+              child: Column(
+                children: [
+                  PecoxSurfaceCard(
+                    borderRadius: AppRadii.xl,
+                    padding: const EdgeInsets.all(22),
+                    child: Column(
+                      children: [
+                        P2FormField(
+                          label: 'CORREO ELECTRÓNICO',
+                          hintText: 'tu-correo@dominio.com',
+                          keyboardType: TextInputType.emailAddress,
+                          prefixIcon: LucideIcons.mail,
+                          controller: _emailCtrl,
+                        ),
+                        const SizedBox(height: 16),
+                        P2FormField(
+                          label: 'CONTRASEÑA',
+                          hintText: 'Ingresa tu contraseña',
+                          prefixIcon: LucideIcons.lock,
+                          controller: _passCtrl,
+                          obscureText: _obscurePassword,
+                          trailingWidget: InkWell(
+                            onTap: () => setState(
+                              () => _obscurePassword = !_obscurePassword,
+                            ),
+                            child: Icon(
+                              _obscurePassword
+                                  ? LucideIcons.eye
+                                  : LucideIcons.eyeOff,
+                              size: 19,
+                              color: AppColors.muted,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: InkWell(
+                            onTap: () => Navigator.of(context).pushNamed(
+                              AppRoutes.p03RecoverPassword,
+                            ),
+                            child: Text(
+                              '¿Olvidaste tu contraseña?',
+                              style: GoogleFonts.inter(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.green,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 22),
+                        GcPillButton(
+                          label: _submitting
+                              ? 'Verificando acceso...'
+                              : 'Iniciar sesión',
+                          icon: _submitting ? null : LucideIcons.arrowRight,
+                          isPrimary: true,
+                          onPressed: _handleLogin,
+                        ),
+                      ],
                     ),
+                  )
+                      .animate()
+                      .fadeIn(delay: 80.ms, duration: 360.ms)
+                      .slideY(begin: 0.06, end: 0, curve: Curves.easeOutCubic),
+                  const SizedBox(height: 16),
+                  PecoxSurfaceCard(
+                    onTap: () => Navigator.of(context).pushNamed(
+                      AppRoutes.gcStatePublic,
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: AppColors.mintSurface,
+                            borderRadius: BorderRadius.circular(AppRadii.md),
+                          ),
+                          child: const Icon(
+                            LucideIcons.bookOpen,
+                            size: 19,
+                            color: AppColors.green,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Guía ciudadana PET 500 ml',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.navy,
+                                ),
+                              ),
+                              Text(
+                                'Consulta requisitos y preguntas frecuentes',
+                                style: GoogleFonts.inter(
+                                  fontSize: 12,
+                                  color: AppColors.muted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(
+                          LucideIcons.chevronRight,
+                          size: 18,
+                          color: AppColors.grayText,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        '¿No tienes cuenta? ',
+                        style: GoogleFonts.inter(
+                          fontSize: 14,
+                          color: AppColors.muted,
+                        ),
+                      ),
+                      InkWell(
+                        onTap: () => Navigator.of(context).pushNamed(
+                          AppRoutes.p05RegisterPersonal,
+                        ),
+                        child: Text(
+                          'Regístrate',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.green,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

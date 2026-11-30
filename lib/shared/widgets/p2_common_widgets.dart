@@ -1,9 +1,10 @@
 import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/router/app_routes.dart';
 import '../../core/theme/app_colors.dart';
 
-/// Encabezado superior de las pantallas de "02 – Versión final mejorada".
+/// Encabezado superior moderno de PECOX con botón de retroceso Lucide.
 class P2Header extends StatelessWidget {
   const P2Header({
     super.key,
@@ -23,7 +24,7 @@ class P2Header extends StatelessWidget {
     return SafeArea(
       bottom: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
         child: Row(
           children: [
             if (showBack) ...[
@@ -39,30 +40,39 @@ class P2Header extends StatelessWidget {
                     );
                   }
                 },
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(AppRadii.pill),
                 child: Container(
                   width: 40,
                   height: 40,
+                  decoration: BoxDecoration(
+                    color: AppColors.white,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppColors.borderLight),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x0A0F172A),
+                        blurRadius: 10,
+                        offset: Offset(0, 3),
+                      ),
+                    ],
+                  ),
                   alignment: Alignment.center,
-                  child: Text(
-                    '‹',
-                    style: GoogleFonts.inter(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.navy,
-                      height: 1.0,
-                    ),
+                  child: const Icon(
+                    LucideIcons.chevronLeft,
+                    size: 20,
+                    color: AppColors.navy,
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
             ],
             Expanded(
               child: Text(
                 title,
-                style: GoogleFonts.montserrat(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 21,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.4,
                   color: AppColors.navy,
                 ),
               ),
@@ -77,7 +87,7 @@ class P2Header extends StatelessWidget {
   }
 }
 
-/// Campo de formulario limpio de un solo borde (sin doble contenedor) para Login, Registro y Perfil.
+/// Campo de formulario limpio con soporte de ícono prefijo Lucide y bordes precisos.
 class P2FormField extends StatelessWidget {
   const P2FormField({
     super.key,
@@ -91,6 +101,7 @@ class P2FormField extends StatelessWidget {
     this.isError = false,
     this.obscureText = false,
     this.readOnly = false,
+    this.prefixIcon,
     this.trailingText,
     this.trailingWidget,
   });
@@ -105,13 +116,14 @@ class P2FormField extends StatelessWidget {
   final bool isError;
   final bool obscureText;
   final bool readOnly;
+  final IconData? prefixIcon;
   final String? trailingText;
   final Widget? trailingWidget;
 
   @override
   Widget build(BuildContext context) {
     const errorColor = Color(0xFFB91C1C);
-    final baseBorderColor = isError ? errorColor : AppColors.borderSage;
+    final baseBorderColor = isError ? errorColor : AppColors.border;
     final focusBorderColor = isError ? errorColor : AppColors.green;
 
     Widget? suffix;
@@ -126,7 +138,7 @@ class P2FormField extends StatelessWidget {
         child: Text(
           trailingText!,
           style: GoogleFonts.inter(
-            fontSize: 16,
+            fontSize: 15,
             color: AppColors.muted,
           ),
         ),
@@ -140,12 +152,12 @@ class P2FormField extends StatelessWidget {
           label,
           style: GoogleFonts.inter(
             fontSize: 11,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.3,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.6,
             color: AppColors.muted,
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 7),
         TextFormField(
           controller: controller,
           initialValue: controller == null ? initialValue : null,
@@ -166,9 +178,16 @@ class P2FormField extends StatelessWidget {
               fontSize: 14,
               color: AppColors.grayText,
             ),
+            prefixIcon: prefixIcon != null
+                ? Icon(
+                    prefixIcon,
+                    size: 18,
+                    color: isError ? errorColor : AppColors.grayText,
+                  )
+                : null,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 16,
-              vertical: 14,
+              vertical: 15,
             ),
             suffixIcon: suffix,
             suffixIconConstraints: const BoxConstraints(
@@ -185,7 +204,7 @@ class P2FormField extends StatelessWidget {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(AppRadii.md),
-              borderSide: BorderSide(color: focusBorderColor, width: 1.6),
+              borderSide: BorderSide(color: focusBorderColor, width: 1.8),
             ),
           ),
         ),
@@ -240,12 +259,12 @@ class P2DropdownField extends StatelessWidget {
           label,
           style: GoogleFonts.inter(
             fontSize: 11,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.3,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.6,
             color: AppColors.muted,
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 7),
         DropdownButtonFormField<String>(
           initialValue: value,
           isExpanded: true,
@@ -266,19 +285,19 @@ class P2DropdownField extends StatelessWidget {
             fillColor: AppColors.white,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 16,
-              vertical: 13,
+              vertical: 14,
             ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(AppRadii.md),
-              borderSide: const BorderSide(color: AppColors.borderSage),
+              borderSide: const BorderSide(color: AppColors.border),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(AppRadii.md),
-              borderSide: const BorderSide(color: AppColors.borderSage),
+              borderSide: const BorderSide(color: AppColors.border),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(AppRadii.md),
-              borderSide: const BorderSide(color: AppColors.green, width: 1.6),
+              borderSide: const BorderSide(color: AppColors.green, width: 1.8),
             ),
           ),
           items: options
@@ -318,7 +337,7 @@ class P2DropdownField extends StatelessWidget {
   }
 }
 
-/// Chips de filtro horizontales para Mapa, Recompensas, Mis Canjes y Educación.
+/// Chips de filtro horizontales animados para Mapa, Recompensas, Mis Canjes y Educación.
 class P2FilterChips extends StatelessWidget {
   const P2FilterChips({
     super.key,
@@ -343,22 +362,35 @@ class P2FilterChips extends StatelessWidget {
             child: InkWell(
               onTap: () => onSelected(index),
               borderRadius: BorderRadius.circular(AppRadii.pill),
-              child: Container(
-                height: 36,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                height: 38,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 decoration: BoxDecoration(
-                  color: isSelected ? AppColors.green : AppColors.white,
+                  gradient:
+                      isSelected ? AppGradients.primaryButtonGradient : null,
+                  color: isSelected ? null : AppColors.white,
                   border: isSelected
                       ? null
-                      : Border.all(color: AppColors.borderSage),
+                      : Border.all(color: AppColors.border),
                   borderRadius: BorderRadius.circular(AppRadii.pill),
+                  boxShadow: isSelected
+                      ? const [
+                          BoxShadow(
+                            color: Color(0x28006C49),
+                            blurRadius: 10,
+                            offset: Offset(0, 3),
+                          ),
+                        ]
+                      : null,
                 ),
                 alignment: Alignment.center,
                 child: Text(
                   labels[index],
                   style: GoogleFonts.inter(
                     fontSize: 13,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                     color: isSelected ? AppColors.white : AppColors.muted,
                   ),
                 ),

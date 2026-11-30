@@ -1,8 +1,14 @@
+import 'dart:math' as math;
+import 'dart:ui' show FontFeature;
+import 'package:confetti/confetti.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:percent_indicator/circular_percent_indicator.dart';
 import '../../../core/router/app_routes.dart';
 import '../../../core/state/pecox_state.dart';
 import '../../../core/theme/app_colors.dart';
@@ -266,11 +272,13 @@ class _P12ScanQrScreenState extends State<P12ScanQrScreen>
                   const SizedBox(height: 20),
                   GcPillButton(
                     label: 'Cambiar cámara (Frontal / Trasera)',
+                    icon: LucideIcons.camera,
                     onPressed: () => _qrController.switchCamera(),
                   ),
                   const SizedBox(height: 12),
                   GcPillButton(
                     label: 'Ingresar código manual',
+                    icon: LucideIcons.qrCode,
                     isPrimary: true,
                     onPressed: () => _showManualCodeSheet(context),
                   ),
@@ -459,113 +467,175 @@ class P15RecyclingRegisteredScreen extends StatefulWidget {
 
 class _P15RecyclingRegisteredScreenState
     extends State<P15RecyclingRegisteredScreen> {
+  late final ConfettiController _confettiController;
+
   @override
   void initState() {
     super.initState();
     HapticFeedback.mediumImpact();
+    _confettiController = ConfettiController(
+      duration: const Duration(milliseconds: 1800),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _confettiController.play();
+    });
+  }
+
+  @override
+  void dispose() {
+    _confettiController.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final state = PecoxScope.of(context);
     return Scaffold(
-      backgroundColor: AppColors.softAlt,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
-          child: Column(
-            children: [
-              Container(
-                width: 84,
-                height: 84,
-                decoration: const BoxDecoration(
-                  gradient: AppGradients.ecoWalletGradient,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.check_rounded,
-                  size: 46,
-                  color: AppColors.white,
-                ),
-              ),
-              const SizedBox(height: 18),
-              Text(
-                '¡Reciclaje registrado!',
-                style: GoogleFonts.montserrat(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.navy,
-                ),
-              ),
-              const SizedBox(height: 12),
-              TweenAnimationBuilder<int>(
-                tween: IntTween(begin: 0, end: state.lastEarnedPoints),
-                duration: const Duration(milliseconds: 550),
-                builder: (context, value, _) {
-                  return Text(
-                    '+$value pts',
-                    style: GoogleFonts.montserrat(
-                      fontSize: 36,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.green,
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 10),
-              PecoxStatusBadge.warning(
-                'Racha activa · ${state.streakDays} días · Saldo: ${state.pointsBalance} pts',
-              ),
-              const SizedBox(height: 24),
-              PecoxSurfaceCard(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Detalle del registro',
-                      style: GoogleFonts.montserrat(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.navy,
+      backgroundColor: AppColors.canvasBg,
+      body: Stack(
+        children: [
+          SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
+              child: Column(
+                children: [
+                  Container(
+                    width: 92,
+                    height: 92,
+                    decoration: BoxDecoration(
+                      gradient: AppGradients.ecoWalletGradient,
+                      shape: BoxShape.circle,
+                      boxShadow: AppShadows.heroShadow,
+                      border: Border.all(
+                        color: AppColors.mintGlow.withValues(alpha: 0.6),
+                        width: 2.5,
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    const _DetailItem(
-                      icon: Icons.local_drink_rounded,
-                      text: 'Material: Botella PET (500 ml)',
+                    child: const Icon(
+                      LucideIcons.check,
+                      size: 46,
+                      color: AppColors.white,
                     ),
-                    const SizedBox(height: 8),
-                    const _DetailItem(
-                      icon: Icons.location_on_rounded,
-                      text: 'Estación PECOX · Nodo Principal',
+                  )
+                      .animate()
+                      .scale(
+                        begin: const Offset(0.6, 0.6),
+                        end: const Offset(1.0, 1.0),
+                        duration: 500.ms,
+                        curve: Curves.easeOutBack,
+                      )
+                      .fadeIn(duration: 350.ms),
+                  const SizedBox(height: 20),
+                  Text(
+                    '¡Reciclaje registrado!',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 26,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5,
+                      color: AppColors.navy,
                     ),
-                    const SizedBox(height: 8),
-                    _DetailItem(
-                      icon: Icons.schedule_rounded,
-                      text: 'Ticket ${state.lastClaimedCode} · Validado hoy',
+                  ),
+                  const SizedBox(height: 10),
+                  TweenAnimationBuilder<int>(
+                    tween: IntTween(begin: 0, end: state.lastEarnedPoints),
+                    duration: const Duration(milliseconds: 650),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, value, _) {
+                      return Text(
+                        '+$value pts',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 44,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -1.0,
+                          color: AppColors.green,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  PecoxStatusBadge.warning(
+                    'Racha activa · ${state.streakDays} días · Saldo: ${state.pointsBalance} pts',
+                  ),
+                  const SizedBox(height: 24),
+                  PecoxSurfaceCard(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Detalle del registro',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.navy,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        const _DetailItem(
+                          icon: LucideIcons.recycle,
+                          text: 'Material: Botella PET (500 ml)',
+                        ),
+                        const SizedBox(height: 10),
+                        const _DetailItem(
+                          icon: LucideIcons.mapPin,
+                          text: 'Estación PECOX · Nodo Principal',
+                        ),
+                        const SizedBox(height: 10),
+                        _DetailItem(
+                          icon: LucideIcons.clock,
+                          text: 'Ticket ${state.lastClaimedCode} · Validado hoy',
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  )
+                      .animate()
+                      .fadeIn(delay: 140.ms, duration: 380.ms)
+                      .slideY(begin: 0.06, end: 0, curve: Curves.easeOutCubic),
+                  const SizedBox(height: 28),
+                  GcPillButton(
+                    label: 'Ir a recompensas',
+                    icon: LucideIcons.gift,
+                    isPrimary: true,
+                    onPressed: () =>
+                        Navigator.of(context).pushReplacementNamed(
+                      AppRoutes.p19Rewards,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  GcPillButton(
+                    label: 'Volver al inicio',
+                    icon: LucideIcons.house,
+                    onPressed: () =>
+                        Navigator.of(context).pushReplacementNamed(
+                      AppRoutes.p09Home,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 28),
-              GcPillButton(
-                label: 'Ir a recompensas',
-                isPrimary: true,
-                onPressed: () => Navigator.of(context).pushReplacementNamed(
-                  AppRoutes.p19Rewards,
-                ),
-              ),
-              const SizedBox(height: 12),
-              GcPillButton(
-                label: 'Volver al inicio',
-                onPressed: () => Navigator.of(context).pushReplacementNamed(
-                  AppRoutes.p09Home,
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
+          Align(
+            alignment: Alignment.topCenter,
+            child: ConfettiWidget(
+              confettiController: _confettiController,
+              blastDirection: math.pi / 2,
+              blastDirectionality: BlastDirectionality.explosive,
+              emissionFrequency: 0.06,
+              numberOfParticles: 24,
+              maxBlastForce: 26,
+              minBlastForce: 10,
+              gravity: 0.28,
+              colors: const [
+                AppColors.green,
+                AppColors.greenLight,
+                AppColors.mintGlow,
+                Color(0xFFF59E0B),
+                AppColors.white,
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -729,25 +799,30 @@ class _P16ScanProductScreenState extends State<P16ScanProductScreen> {
                                       mainAxisAlignment:
                                           MainAxisAlignment.center,
                                       children: [
-                                        const Icon(
-                                          Icons.camera_enhance_rounded,
-                                          size: 56,
-                                          color: AppColors.green,
+                                        ClipRRect(
+                                          borderRadius:
+                                              BorderRadius.circular(16),
+                                          child: Image.asset(
+                                            'assets/images/onboarding_pet.jpg',
+                                            width: 112,
+                                            height: 112,
+                                            fit: BoxFit.cover,
+                                          ),
                                         ),
                                         const SizedBox(height: 10),
                                         Text(
                                           'BOTELLA PET 500 ml',
-                                          style: GoogleFonts.montserrat(
+                                          style: GoogleFonts.plusJakartaSans(
                                             fontSize: 13,
-                                            fontWeight: FontWeight.w700,
+                                            fontWeight: FontWeight.w800,
                                             color: AppColors.green,
                                           ),
                                         ),
-                                        const SizedBox(height: 4),
+                                        const SizedBox(height: 3),
                                         Text(
                                           'Toca para capturar foto',
                                           style: GoogleFonts.inter(
-                                            fontSize: 11,
+                                            fontSize: 11.5,
                                             color: AppColors.muted,
                                           ),
                                         ),
@@ -774,19 +849,21 @@ class _P16ScanProductScreenState extends State<P16ScanProductScreen> {
                     'Coloca una sola botella dentro del marco para evitar opacidad.',
                     textAlign: TextAlign.center,
                     style: GoogleFonts.inter(
-                      fontSize: 12,
+                      fontSize: 12.5,
                       color: AppColors.muted,
                     ),
                   ),
                   const SizedBox(height: 20),
                   GcPillButton(
                     label: 'Tomar foto con cámara',
+                    icon: LucideIcons.camera,
                     isPrimary: true,
                     onPressed: () => _pickAndClassify(ImageSource.camera),
                   ),
                   const SizedBox(height: 12),
                   GcPillButton(
                     label: 'Subir foto desde dispositivo',
+                    icon: LucideIcons.upload,
                     onPressed: () => _pickAndClassify(ImageSource.gallery),
                   ),
                 ],
@@ -1174,61 +1251,96 @@ class P18ProductResultScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
                   PecoxSurfaceCard(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(18),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              isNonRecyclableObject
-                                  ? 'Certeza de rechazo ML'
-                                  : 'Certeza del modelo ML',
-                              style: GoogleFonts.inter(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.navy,
+                            CircularPercentIndicator(
+                              radius: 34,
+                              lineWidth: 6.5,
+                              percent: ai.confidence.clamp(0.0, 1.0),
+                              animation: true,
+                              animationDuration: 750,
+                              circularStrokeCap: CircularStrokeCap.round,
+                              backgroundColor: AppColors.borderLight,
+                              progressColor: accentColor,
+                              center: Text(
+                                '$pct%',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: accentColor,
+                                ),
                               ),
                             ),
-                            Text(
-                              '$pct%',
-                              style: GoogleFonts.montserrat(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: accentColor,
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    isNonRecyclableObject
+                                        ? 'Certeza de rechazo ML'
+                                        : 'Certeza del modelo IA',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.navy,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Ficha vinculada: ${ai.relatedSpecCode} · Pre-validación (no suma puntos)',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 12,
+                                      height: 1.35,
+                                      color: AppColors.muted,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 8),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(AppRadii.pill),
-                          child: LinearProgressIndicator(
-                            value: ai.confidence.clamp(0.0, 1.0),
-                            minHeight: 8,
-                            backgroundColor: AppColors.borderLight,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              accentColor,
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _AiMetricPill(
+                                label: 'Óptica',
+                                value: ai.imageQuality,
+                              ),
                             ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'Calidad óptica: ${ai.imageQuality} · Brillo ${ai.brightnessScore.toStringAsFixed(0)}% · Nitidez ${ai.sharpnessScore.toStringAsFixed(0)}%\n'
-                          'Ficha vinculada: ${ai.relatedSpecCode} · Pre-validación (No suma puntos)',
-                          style: GoogleFonts.inter(
-                            fontSize: 11,
-                            height: 1.45,
-                            color: AppColors.muted,
-                          ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _AiMetricPill(
+                                label: 'Brillo',
+                                value:
+                                    '${ai.brightnessScore.toStringAsFixed(0)}%',
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _AiMetricPill(
+                                label: 'Nitidez',
+                                value:
+                                    '${ai.sharpnessScore.toStringAsFixed(0)}%',
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
-                  ),
+                  )
+                      .animate()
+                      .fadeIn(delay: 100.ms, duration: 380.ms)
+                      .slideY(begin: 0.05, end: 0),
                   const SizedBox(height: 20),
                   GcPillButton(
                     label: 'Buscar estación cercana',
+                    icon: LucideIcons.mapPin,
                     isPrimary: true,
                     onPressed: () =>
                         Navigator.of(context).pushNamed(AppRoutes.p10Map),
@@ -1236,6 +1348,7 @@ class P18ProductResultScreen extends StatelessWidget {
                   const SizedBox(height: 10),
                   GcPillButton(
                     label: 'Tomar o subir otra foto',
+                    icon: LucideIcons.camera,
                     onPressed: () => Navigator.of(context).pushReplacementNamed(
                       AppRoutes.p16ScanProduct,
                     ),
@@ -1243,6 +1356,7 @@ class P18ProductResultScreen extends StatelessWidget {
                   const SizedBox(height: 10),
                   GcPillButton(
                     label: 'Ver ficha técnica PET',
+                    icon: LucideIcons.bookOpen,
                     onPressed: () => Navigator.of(context).pushNamed(
                       AppRoutes.gcStatePublicPetSheet,
                     ),
@@ -1254,6 +1368,48 @@ class P18ProductResultScreen extends StatelessWidget {
         ],
       ),
       bottomNavigationBar: const GcCitizenBottomNav(currentIndex: 2),
+    );
+  }
+}
+
+class _AiMetricPill extends StatelessWidget {
+  const _AiMetricPill({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppColors.canvasBg,
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        border: Border.all(color: AppColors.borderLight),
+      ),
+      child: Column(
+        children: [
+          Text(
+            label,
+            style: GoogleFonts.inter(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.grayText,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+              color: AppColors.navy,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
     );
   }
 }

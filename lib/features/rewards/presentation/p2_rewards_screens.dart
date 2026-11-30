@@ -1,5 +1,9 @@
+import 'dart:math' as math;
+import 'package:confetti/confetti.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../core/router/app_routes.dart';
 import '../../../core/state/pecox_state.dart';
@@ -7,6 +11,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../shared/widgets/gc_bottom_nav.dart';
 import '../../../shared/widgets/gc_pill_button.dart';
 import '../../../shared/widgets/p2_common_widgets.dart';
+import '../../../shared/widgets/pecox_boarding_pass_coupon.dart';
 import '../../../shared/widgets/pecox_empty_state.dart';
 import '../../../shared/widgets/pecox_feedback.dart';
 import '../../../shared/widgets/pecox_shimmer_card.dart';
@@ -20,6 +25,7 @@ class _RewardItem {
     required this.category,
     required this.cost,
     required this.icon,
+    required this.imageAsset,
     this.isLocked = false,
   });
 
@@ -28,6 +34,7 @@ class _RewardItem {
   final String category;
   final int cost;
   final IconData icon;
+  final String imageAsset;
   final bool isLocked;
 }
 
@@ -37,21 +44,24 @@ const _rewardsCatalog = [
     title: 'Detergente Multiusos',
     category: 'Limpieza',
     cost: 80,
-    icon: Icons.cleaning_services_rounded,
+    icon: LucideIcons.sparkles,
+    imageAsset: 'assets/images/reward_detergente.jpg',
   ),
   _RewardItem(
     id: 'arroz',
     title: 'Pack de arroz y menestras',
     category: 'Abarrotes',
     cost: 150,
-    icon: Icons.shopping_basket_rounded,
+    icon: LucideIcons.shoppingBag,
+    imageAsset: 'assets/images/reward_arroz.jpg',
   ),
   _RewardItem(
     id: 'canasta',
     title: 'Canasta básica familiar',
     category: 'Abarrotes',
     cost: 500,
-    icon: Icons.inventory_2_rounded,
+    icon: LucideIcons.package,
+    imageAsset: 'assets/images/reward_canasta.jpg',
     isLocked: true,
   ),
   _RewardItem(
@@ -59,9 +69,20 @@ const _rewardsCatalog = [
     title: 'Aceite de cocina 1L',
     category: 'Abarrotes',
     cost: 120,
-    icon: Icons.local_grocery_store_rounded,
+    icon: LucideIcons.gift,
+    imageAsset: 'assets/images/reward_aceite.jpg',
   ),
 ];
+
+String _resolveRewardImageAsset(String title) {
+  final lower = title.toLowerCase();
+  if (lower.contains('aceite')) return 'assets/images/reward_aceite.jpg';
+  if (lower.contains('arroz') || lower.contains('menestra')) {
+    return 'assets/images/reward_arroz.jpg';
+  }
+  if (lower.contains('canasta')) return 'assets/images/reward_canasta.jpg';
+  return 'assets/images/reward_detergente.jpg';
+}
 
 void _showInsufficientBalanceSheet(BuildContext context, int missingPoints) {
   PecoxFeedback.showSheet<void>(
@@ -422,6 +443,7 @@ class _RewardItemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isLocked = currentBalance < item.cost;
+    final progress = (currentBalance / item.cost).clamp(0.0, 1.0);
     return PecoxSurfaceCard(
       onTap: onTap,
       backgroundColor: isLocked ? AppColors.lockedBg : AppColors.white,
@@ -431,16 +453,28 @@ class _RewardItemCard extends StatelessWidget {
           Hero(
             tag: 'reward-hero-${item.id}',
             child: Container(
-              width: 58,
-              height: 58,
+              width: 72,
+              height: 72,
               decoration: BoxDecoration(
-                color: isLocked ? const Color(0xFFE5E7EB) : AppColors.pointsCard,
+                color: AppColors.mintSurface,
                 borderRadius: BorderRadius.circular(AppRadii.md),
+                border: Border.all(color: AppColors.borderLight),
               ),
-              child: Icon(
-                item.icon,
-                size: 28,
-                color: isLocked ? AppColors.grayText : AppColors.green,
+              clipBehavior: Clip.antiAlias,
+              child: ColorFiltered(
+                colorFilter: isLocked
+                    ? const ColorFilter.mode(
+                        Color(0x6694A3B8),
+                        BlendMode.saturation,
+                      )
+                    : const ColorFilter.mode(
+                        Colors.transparent,
+                        BlendMode.multiply,
+                      ),
+                child: Image.asset(
+                  item.imageAsset,
+                  fit: BoxFit.cover,
+                ),
               ),
             ),
           ),
@@ -450,39 +484,65 @@ class _RewardItemCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  item.title,
+                  item.category.toUpperCase(),
                   style: GoogleFonts.inter(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: isLocked ? AppColors.grayText : AppColors.navy,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.6,
+                    color: isLocked ? AppColors.grayText : AppColors.green,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  item.title,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: isLocked ? AppColors.muted : AppColors.navy,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   isLocked
                       ? '${item.cost} pts · Te faltan ${item.cost - currentBalance} pts'
-                      : '${item.cost} pts · ${item.category}',
+                      : '${item.cost} pts · Disponible ahora',
                   style: GoogleFonts.inter(
                     fontSize: 12,
+                    fontWeight: FontWeight.w500,
                     color: AppColors.grayText,
                   ),
                 ),
+                if (isLocked) ...[
+                  const SizedBox(height: 6),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadii.pill),
+                    child: LinearProgressIndicator(
+                      value: progress,
+                      minHeight: 5,
+                      backgroundColor: AppColors.borderLight,
+                      valueColor: const AlwaysStoppedAnimation<Color>(
+                        AppColors.greenLight,
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 10),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
-              color: isLocked ? AppColors.white : AppColors.green,
-              border: isLocked ? Border.all(color: AppColors.borderSage) : null,
+              gradient: isLocked ? null : AppGradients.primaryButtonGradient,
+              color: isLocked ? AppColors.white : null,
+              border: isLocked ? Border.all(color: AppColors.border) : null,
               borderRadius: BorderRadius.circular(AppRadii.pill),
             ),
             child: Text(
-              isLocked ? 'Bloqueado' : 'Canjear',
+              isLocked ? 'Meta' : 'Canjear',
               style: GoogleFonts.inter(
                 fontSize: 12,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
                 color: isLocked ? AppColors.grayText : AppColors.white,
               ),
             ),
@@ -502,8 +562,9 @@ class P20RewardDetailScreen extends StatelessWidget {
     final state = PecoxScope.of(context);
     final after =
         (state.pointsBalance - state.selectedRewardCost).clamp(0, 99999);
+    final imageAsset = _resolveRewardImageAsset(state.selectedRewardTitle);
     return Scaffold(
-      backgroundColor: AppColors.softAlt,
+      backgroundColor: AppColors.canvasBg,
       body: Column(
         children: [
           const P2Header(title: 'Detalle del premio'),
@@ -512,22 +573,24 @@ class P20RewardDetailScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
               child: Column(
                 children: [
-                  Hero(
-                    tag: 'reward-hero-detergente',
-                    child: PecoxSurfaceCard(
-                      gradient: AppGradients.mintSurfaceGradient,
-                      borderColor: AppColors.borderSage,
-                      borderRadius: AppRadii.xl,
-                      padding: const EdgeInsets.symmetric(vertical: 42),
-                      child: const Center(
-                        child: Icon(
-                          Icons.cleaning_services_rounded,
-                          size: 72,
-                          color: AppColors.green,
-                        ),
-                      ),
+                  Container(
+                    width: double.infinity,
+                    height: 220,
+                    decoration: BoxDecoration(
+                      color: AppColors.mintSurface,
+                      borderRadius: BorderRadius.circular(AppRadii.xl),
+                      border: Border.all(color: AppColors.borderSage),
+                      boxShadow: AppShadows.cardShadow,
                     ),
-                  ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Image.asset(
+                      imageAsset,
+                      fit: BoxFit.contain,
+                    ),
+                  )
+                      .animate()
+                      .fadeIn(duration: 380.ms)
+                      .scale(begin: const Offset(0.95, 0.95)),
                   const SizedBox(height: 20),
                   const PecoxStatusBadge.active('Disponible para canje'),
                   const SizedBox(height: 12),
@@ -798,116 +861,140 @@ class P23RedeemSuccessScreen extends StatefulWidget {
 }
 
 class _P23RedeemSuccessScreenState extends State<P23RedeemSuccessScreen> {
+  late final ConfettiController _confettiController;
+
   @override
   void initState() {
     super.initState();
     HapticFeedback.mediumImpact();
+    _confettiController = ConfettiController(
+      duration: const Duration(milliseconds: 1800),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _confettiController.play();
+    });
+  }
+
+  @override
+  void dispose() {
+    _confettiController.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final state = PecoxScope.of(context);
     return Scaffold(
-      backgroundColor: AppColors.softAlt,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
-          child: Column(
-            children: [
-              Container(
-                width: 80,
-                height: 80,
-                decoration: const BoxDecoration(
-                  gradient: AppGradients.ecoWalletGradient,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.check_rounded,
-                  size: 44,
-                  color: AppColors.white,
-                ),
-              ),
-              const SizedBox(height: 18),
-              Text(
-                '¡Canje realizado!',
-                style: GoogleFonts.montserrat(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.navy,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                state.selectedRewardTitle,
-                style: GoogleFonts.inter(
-                  fontSize: 15,
-                  color: AppColors.muted,
-                ),
-              ),
-              const SizedBox(height: 22),
-              PecoxSurfaceCard(
-                gradient: AppGradients.mintSurfaceGradient,
-                borderColor: AppColors.borderSage,
-                borderRadius: AppRadii.xl,
-                padding: const EdgeInsets.all(22),
-                child: Column(
-                  children: [
-                    Text(
-                      'CÓDIGO DE CANJE',
-                      style: GoogleFonts.inter(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.7,
-                        color: AppColors.muted,
-                      ),
+      backgroundColor: AppColors.canvasBg,
+      body: Stack(
+        children: [
+          SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(22, 24, 22, 24),
+              child: Column(
+                children: [
+                  Container(
+                    width: 78,
+                    height: 78,
+                    decoration: BoxDecoration(
+                      gradient: AppGradients.ecoWalletGradient,
+                      shape: BoxShape.circle,
+                      boxShadow: AppShadows.heroShadow,
                     ),
-                    const SizedBox(height: 10),
-                    const Icon(
-                      Icons.qr_code_2_rounded,
-                      size: 88,
+                    child: const Icon(
+                      LucideIcons.check,
+                      size: 40,
+                      color: AppColors.white,
+                    ),
+                  )
+                      .animate()
+                      .scale(
+                        begin: const Offset(0.65, 0.65),
+                        end: const Offset(1.0, 1.0),
+                        duration: 480.ms,
+                        curve: Curves.easeOutBack,
+                      )
+                      .fadeIn(duration: 320.ms),
+                  const SizedBox(height: 16),
+                  Text(
+                    '¡Canje realizado!',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 25,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5,
                       color: AppColors.navy,
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      state.lastRedemptionCode,
-                      style: GoogleFonts.montserrat(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.green,
-                      ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Presenta este cupón digital en el establecimiento afiliado.',
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.inter(
+                      fontSize: 13.5,
+                      color: AppColors.muted,
                     ),
-                    const SizedBox(height: 8),
-                    const PecoxStatusBadge.active('Válido hasta el 30/12/2026'),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 20),
+                  PecoxBoardingPassCoupon(
+                    code: state.lastRedemptionCode,
+                    rewardTitle: state.selectedRewardTitle,
+                  )
+                      .animate()
+                      .fadeIn(delay: 120.ms, duration: 400.ms)
+                      .slideY(begin: 0.06, end: 0, curve: Curves.easeOutCubic),
+                  const SizedBox(height: 18),
+                  Text(
+                    'Nuevo saldo disponible: ${state.pointsBalance} pts',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.navy,
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  GcPillButton(
+                    label: 'Ver mis canjes',
+                    icon: LucideIcons.ticket,
+                    isPrimary: true,
+                    onPressed: () =>
+                        Navigator.of(context).pushReplacementNamed(
+                      AppRoutes.p25MyRedemptions,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  GcPillButton(
+                    label: 'Volver a recompensas',
+                    icon: LucideIcons.gift,
+                    onPressed: () =>
+                        Navigator.of(context).pushReplacementNamed(
+                      AppRoutes.p19Rewards,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 18),
-              Text(
-                'Nuevo saldo: ${state.pointsBalance} pts',
-                style: GoogleFonts.inter(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.navy,
-                ),
-              ),
-              const SizedBox(height: 24),
-              GcPillButton(
-                label: 'Ver mis canjes',
-                isPrimary: true,
-                onPressed: () => Navigator.of(context).pushReplacementNamed(
-                  AppRoutes.p25MyRedemptions,
-                ),
-              ),
-              const SizedBox(height: 12),
-              GcPillButton(
-                label: 'Volver a recompensas',
-                onPressed: () => Navigator.of(context).pushReplacementNamed(
-                  AppRoutes.p19Rewards,
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
+          Align(
+            alignment: Alignment.topCenter,
+            child: ConfettiWidget(
+              confettiController: _confettiController,
+              blastDirection: math.pi / 2,
+              blastDirectionality: BlastDirectionality.explosive,
+              emissionFrequency: 0.06,
+              numberOfParticles: 24,
+              maxBlastForce: 26,
+              minBlastForce: 10,
+              gravity: 0.28,
+              colors: const [
+                AppColors.green,
+                AppColors.greenLight,
+                AppColors.mintGlow,
+                Color(0xFFF59E0B),
+                AppColors.white,
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

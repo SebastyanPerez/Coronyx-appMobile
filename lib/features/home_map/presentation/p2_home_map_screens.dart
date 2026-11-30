@@ -1,7 +1,9 @@
 import 'package:flutter/services.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/router/app_routes.dart';
@@ -11,7 +13,6 @@ import '../../../shared/widgets/gc_bottom_nav.dart';
 import '../../../shared/widgets/gc_pill_button.dart';
 import '../../../shared/widgets/p2_common_widgets.dart';
 import '../../../shared/widgets/pecox_eco_wallet_card.dart';
-import '../../../shared/widgets/pecox_fade_slide_in.dart';
 import '../../../shared/widgets/pecox_feedback.dart';
 import '../../../shared/widgets/pecox_status_badge.dart';
 import '../../../shared/widgets/pecox_surface_card.dart';
@@ -37,37 +38,45 @@ class P09HomeScreen extends StatelessWidget {
                     child: Row(
                       children: [
                         Container(
-                          width: 36,
-                          height: 36,
+                          width: 40,
+                          height: 40,
                           decoration: BoxDecoration(
                             gradient: AppGradients.ecoWalletGradient,
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(12),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x28006C49),
+                                blurRadius: 10,
+                                offset: Offset(0, 4),
+                              ),
+                            ],
                           ),
                           child: const Icon(
-                            Icons.recycling_rounded,
+                            LucideIcons.recycle,
                             color: AppColors.white,
                             size: 20,
                           ),
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 11),
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               'PECOX',
-                              style: GoogleFonts.montserrat(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.green,
-                                height: 1.0,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 21,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.4,
+                                color: AppColors.emeraldDeep,
+                                height: 1.05,
                               ),
                             ),
                             Text(
-                              'Red Inteligente',
+                              'Red Inteligente · Piloto',
                               style: GoogleFonts.inter(
                                 fontSize: 11,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.muted,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.green,
                               ),
                             ),
                           ],
@@ -82,13 +91,13 @@ class P09HomeScreen extends StatelessWidget {
                           : AppRoutes.p30NotificationsRead,
                     ),
                     borderRadius: AppRadii.pill,
-                    padding: const EdgeInsets.all(10),
+                    padding: const EdgeInsets.all(11),
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: [
                         const Icon(
-                          Icons.notifications_none_rounded,
-                          size: 22,
+                          LucideIcons.bell,
+                          size: 20,
                           color: AppColors.navy,
                         ),
                         if (state.unreadNotificationsCount > 0)
@@ -118,35 +127,35 @@ class P09HomeScreen extends StatelessWidget {
                 '¡BIENVENIDO!',
                 style: GoogleFonts.inter(
                   fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.6,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.9,
                   color: AppColors.green,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
                 'Hola, ${state.userName.split(' ').first}',
-                style: GoogleFonts.montserrat(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w700,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.6,
                   color: AppColors.navy,
                 ),
               ),
               const SizedBox(height: 16),
-              PecoxFadeSlideIn(
-                child: PecoxEcoWalletCard(
-                  points: state.pointsBalance,
-                  goalPoints: 500,
-                  rewardLabel: 'Canasta básica',
-                  streakDays: state.streakDays,
-                  onTap: () =>
-                      Navigator.of(context).pushNamed(AppRoutes.p19Rewards),
-                ),
-              ),
+              PecoxEcoWalletCard(
+                points: state.pointsBalance,
+                goalPoints: 500,
+                rewardLabel: 'Canasta básica',
+                streakDays: state.streakDays,
+                onTap: () =>
+                    Navigator.of(context).pushNamed(AppRoutes.p19Rewards),
+              )
+                  .animate()
+                  .fadeIn(duration: 360.ms)
+                  .slideY(begin: 0.05, end: 0, curve: Curves.easeOutCubic),
               const SizedBox(height: 16),
-              PecoxFadeSlideIn(
-                delay: const Duration(milliseconds: 80),
-                child: PecoxSurfaceCard(
+              PecoxSurfaceCard(
                 onTap: () =>
                     Navigator.of(context).pushNamed(AppRoutes.p12ScanQr),
                 gradient: AppGradients.mintSurfaceGradient,
@@ -155,16 +164,23 @@ class P09HomeScreen extends StatelessWidget {
                 child: Row(
                   children: [
                     Container(
-                      width: 48,
-                      height: 48,
+                      width: 50,
+                      height: 50,
                       decoration: BoxDecoration(
                         gradient: AppGradients.ecoWalletGradient,
                         borderRadius: BorderRadius.circular(AppRadii.md),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x30006C49),
+                            blurRadius: 12,
+                            offset: Offset(0, 4),
+                          ),
+                        ],
                       ),
                       child: const Icon(
-                        Icons.qr_code_scanner_rounded,
+                        LucideIcons.scanLine,
                         color: AppColors.white,
-                        size: 26,
+                        size: 24,
                       ),
                     ),
                     const SizedBox(width: 14),
@@ -172,42 +188,71 @@ class P09HomeScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            'Escanear QR de estación',
-                            style: GoogleFonts.montserrat(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.navy,
-                            ),
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  'Escanear QR de estación',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.navy,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.green,
+                                  borderRadius:
+                                      BorderRadius.circular(AppRadii.pill),
+                                ),
+                                child: Text(
+                                  '+50 pts',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.white,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 3),
                           Text(
-                            'Deposita botellas PET de 500 ml y suma +50 pts',
+                            'Deposita botellas PET de 500 ml y reclama puntos reales',
                             style: GoogleFonts.inter(
-                              fontSize: 12,
+                              fontSize: 12.5,
                               color: AppColors.muted,
                             ),
                           ),
                         ],
                       ),
                     ),
-                      const Icon(
-                        Icons.arrow_forward_ios_rounded,
-                        size: 16,
-                        color: AppColors.green,
-                      ),
-                    ],
-                  ),
+                    const SizedBox(width: 6),
+                    const Icon(
+                      LucideIcons.chevronRight,
+                      size: 18,
+                      color: AppColors.green,
+                    ),
+                  ],
                 ),
-              ),
+              )
+                  .animate()
+                  .fadeIn(delay: 90.ms, duration: 360.ms)
+                  .slideY(begin: 0.05, end: 0, curve: Curves.easeOutCubic),
               const SizedBox(height: 24),
               Text(
                 'ACCIONES RÁPIDAS',
                 style: GoogleFonts.inter(
-                  fontSize: 12,
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: 0.6,
-                  color: AppColors.navy,
+                  letterSpacing: 0.8,
+                  color: AppColors.muted,
                 ),
               ),
               const SizedBox(height: 12),
@@ -215,9 +260,9 @@ class P09HomeScreen extends StatelessWidget {
                 children: [
                   Expanded(
                     child: _QuickActionCard(
-                      icon: Icons.location_on_rounded,
+                      icon: LucideIcons.mapPin,
                       title: 'Mapa',
-                      subtitle: 'Ubica la máquina',
+                      subtitle: 'Estaciones GPS',
                       onTap: () => Navigator.of(context).pushNamed(
                         AppRoutes.p10Map,
                       ),
@@ -226,9 +271,9 @@ class P09HomeScreen extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: _QuickActionCard(
-                      icon: Icons.local_drink_rounded,
-                      title: 'Botella',
-                      subtitle: '¿Acepta PET?',
+                      icon: LucideIcons.cpu,
+                      title: 'IA · PET',
+                      subtitle: 'Validar envase',
                       onTap: () => Navigator.of(context).pushNamed(
                         AppRoutes.p16ScanProduct,
                       ),
@@ -237,7 +282,7 @@ class P09HomeScreen extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: _QuickActionCard(
-                      icon: Icons.card_giftcard_rounded,
+                      icon: LucideIcons.gift,
                       title: 'Premios',
                       subtitle: 'Canjea puntos',
                       onTap: () => Navigator.of(context).pushNamed(
@@ -249,12 +294,12 @@ class P09HomeScreen extends StatelessWidget {
               ),
               const SizedBox(height: 24),
               Text(
-                'RACHA E IMPACTO',
+                'RACHA E IMPACTO AMBIENTAL',
                 style: GoogleFonts.inter(
-                  fontSize: 12,
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: 0.6,
-                  color: AppColors.navy,
+                  letterSpacing: 0.8,
+                  color: AppColors.muted,
                 ),
               ),
               const SizedBox(height: 12),
@@ -262,11 +307,11 @@ class P09HomeScreen extends StatelessWidget {
                 children: [
                   Expanded(
                     child: _ImpactCard(
-                      icon: Icons.local_fire_department_rounded,
+                      icon: LucideIcons.flame,
                       iconColor: AppColors.statusWarning,
                       iconBg: AppColors.statusWarningBg,
                       title: '${state.streakDays} días seguidos',
-                      subtitle: 'Recicla hoy para mantenerla',
+                      subtitle: '${state.bottlesCount} botellas PET válidas',
                       onTap: () => Navigator.of(context).pushNamed(
                         AppRoutes.p31Achievements,
                       ),
@@ -275,7 +320,7 @@ class P09HomeScreen extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: _ImpactCard(
-                      icon: Icons.eco_rounded,
+                      icon: LucideIcons.leaf,
                       iconColor: AppColors.green,
                       iconBg: AppColors.pointsCard,
                       title: '${state.kgRecycled} kg reciclados',
@@ -294,19 +339,20 @@ class P09HomeScreen extends StatelessWidget {
                 ),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
-                  vertical: 14,
+                  vertical: 15,
                 ),
                 child: Row(
                   children: [
                     Container(
-                      width: 40,
-                      height: 40,
+                      width: 42,
+                      height: 42,
                       decoration: BoxDecoration(
-                        color: AppColors.lavender,
+                        color: AppColors.mintSurface,
                         borderRadius: BorderRadius.circular(AppRadii.md),
+                        border: Border.all(color: AppColors.borderLight),
                       ),
                       child: const Icon(
-                        Icons.menu_book_rounded,
+                        LucideIcons.bookOpen,
                         color: AppColors.green,
                         size: 20,
                       ),
@@ -318,16 +364,17 @@ class P09HomeScreen extends StatelessWidget {
                         children: [
                           Text(
                             'Guía PET y Conocimiento PECOX',
-                            style: GoogleFonts.inter(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w700,
                               color: AppColors.navy,
                             ),
                           ),
+                          const SizedBox(height: 2),
                           Text(
                             'Requisitos de botellas y preguntas frecuentes',
                             style: GoogleFonts.inter(
-                              fontSize: 12,
+                              fontSize: 12.5,
                               color: AppColors.muted,
                             ),
                           ),
@@ -335,8 +382,9 @@ class P09HomeScreen extends StatelessWidget {
                       ),
                     ),
                     const Icon(
-                      Icons.chevron_right_rounded,
-                      color: AppColors.muted,
+                      LucideIcons.chevronRight,
+                      size: 18,
+                      color: AppColors.grayText,
                     ),
                   ],
                 ),
@@ -590,7 +638,7 @@ class _P10MapScreenState extends State<P10MapScreen> {
                   children: [
                     TileLayer(
                       urlTemplate:
-                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                          'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
                       userAgentPackageName: 'com.pecox.app',
                     ),
                     MarkerLayer(

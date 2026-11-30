@@ -196,6 +196,53 @@ class PecoxApp extends StatelessWidget {
         theme: AppTheme.light,
         initialRoute: initialRoute,
         onGenerateRoute: _onGenerateRoute,
+        builder: (context, child) {
+          if (child == null) return const SizedBox.shrink();
+          return LayoutBuilder(
+            builder: (context, constraints) {
+              final isDesktopPresentation =
+                  constraints.maxWidth > 680 && constraints.maxHeight > 660;
+              if (!isDesktopPresentation) return child;
+              return Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color(0xFF021C16),
+                      Color(0xFF042F25),
+                      Color(0xFF021914),
+                    ],
+                  ),
+                ),
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(vertical: 20),
+                child: Container(
+                  width: 430,
+                  constraints: BoxConstraints(
+                    maxHeight: (constraints.maxHeight - 40).clamp(620, 900),
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(34),
+                    border: Border.all(
+                      color: const Color(0x336EE7B7),
+                      width: 2.5,
+                    ),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x66000000),
+                        blurRadius: 48,
+                        offset: Offset(0, 24),
+                      ),
+                    ],
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
       ),
     );
   }

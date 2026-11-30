@@ -1,5 +1,9 @@
-import 'package:flutter_svg/flutter_svg.dart';
+import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:percent_indicator/circular_percent_indicator.dart';
 import '../../../core/router/app_routes.dart';
 import '../../../core/state/pecox_state.dart';
 import '../../../core/theme/app_colors.dart';
@@ -9,6 +13,7 @@ import '../../../shared/widgets/gc_header.dart';
 import '../../../shared/widgets/gc_info_box.dart';
 import '../../../shared/widgets/gc_knowledge_card.dart';
 import '../../../shared/widgets/gc_pill_button.dart';
+import '../../../shared/widgets/pecox_surface_card.dart';
 
 /// GC 01 Centro de conocimiento (1203:828)
 class Gc01CenterScreen extends StatelessWidget {
@@ -18,7 +23,7 @@ class Gc01CenterScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = PecoxScope.of(context);
     return Scaffold(
-      backgroundColor: AppColors.white,
+      backgroundColor: AppColors.canvasBg,
       body: Column(
         children: [
           const GcHeader(title: 'Conocimiento PECOX'),
@@ -32,45 +37,40 @@ class Gc01CenterScreen extends StatelessWidget {
                     'SESIÓN ACTIVA · ${state.roleDisplayBadge} (${state.teamUserArea.toUpperCase()})',
                     style: AppTypography.pageEyebrow,
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   Text(
                     'Hola, ${state.teamUserName}',
                     style: AppTypography.pageTitle,
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   Text(
                     'Centro de Gestión del Conocimiento · Guías y experiencias operativas.',
                     style: AppTypography.pageSubtitle,
                   ),
-                  const SizedBox(height: 12),
-                  InkWell(
+                  const SizedBox(height: 16),
+                  PecoxSurfaceCard(
                     onTap: () => Navigator.of(context).pushNamed(
                       AppRoutes.gcStateSearch,
                     ),
-                    borderRadius: BorderRadius.circular(AppRadii.md),
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppColors.soft,
-                        border: Border.all(color: AppColors.border),
-                        borderRadius: BorderRadius.circular(AppRadii.md),
-                      ),
-                      child: Row(
-                        children: [
-                          SvgPicture.asset(
-                            'assets/icons/icon_search.svg',
-                            width: 20,
-                            height: 20,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 13,
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          LucideIcons.search,
+                          size: 19,
+                          color: AppColors.green,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'Buscar material o procedimiento...',
+                            style: AppTypography.pageSubtitle,
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              'Buscar material o procedimiento',
-                              style: AppTypography.pageSubtitle,
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -572,14 +572,14 @@ class Gc05UsersPermissionsScreen extends StatelessWidget {
   }
 }
 
-/// GC 06 Indicadores y reportes (1203:1186)
+/// GC 06 Indicadores y reportes con gráficos reales fl_chart (1203:1186)
 class Gc06IndicatorsReportsScreen extends StatelessWidget {
   const Gc06IndicatorsReportsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.white,
+      backgroundColor: AppColors.canvasBg,
       body: Column(
         children: [
           const GcHeader(title: 'Indicadores y reportes'),
@@ -590,77 +590,277 @@ class Gc06IndicatorsReportsScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('RED OPERATIVA PECOX', style: AppTypography.pageEyebrow),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 6),
                   Text('Aprender para mejorar', style: AppTypography.pageTitle),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 4),
                   Text(
-                    'Noviembre 2026 · datos de ejemplo',
+                    'Piloto El Porvenir · Noviembre 2026',
                     style: AppTypography.pageSubtitle,
                   ),
-                  const SizedBox(height: 12),
-                  const Row(
+                  const SizedBox(height: 16),
+                  Row(
                     children: [
                       Expanded(
-                        child: _GcKpiCard(
-                          value: '33 %',
-                          title: 'Conocimiento vigente',
-                          subtitle: '10 de 30 unidades críticas',
+                        child: PecoxSurfaceCard(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              CircularPercentIndicator(
+                                radius: 28,
+                                lineWidth: 5.5,
+                                percent: 0.33,
+                                animation: true,
+                                animationDuration: 700,
+                                circularStrokeCap: CircularStrokeCap.round,
+                                backgroundColor: AppColors.borderLight,
+                                progressColor: AppColors.green,
+                                center: Text(
+                                  '33%',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.green,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                'Conocimiento vigente',
+                                style: AppTypography.boxTitle
+                                    .copyWith(color: AppColors.navy),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                '10 de 30 unidades críticas',
+                                style: AppTypography.cardDetail,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                      SizedBox(width: 12),
+                      const SizedBox(width: 12),
                       Expanded(
-                        child: _GcKpiCard(
-                          value: '4',
-                          title: 'Lecciones aprobadas',
-                          subtitle: 'Publicadas en el periodo',
+                        child: PecoxSurfaceCard(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                width: 56,
+                                height: 56,
+                                decoration: BoxDecoration(
+                                  gradient: AppGradients.ecoWalletGradient,
+                                  borderRadius:
+                                      BorderRadius.circular(AppRadii.md),
+                                ),
+                                child: const Icon(
+                                  LucideIcons.award,
+                                  size: 26,
+                                  color: AppColors.white,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                '4 lecciones aprobadas',
+                                style: AppTypography.boxTitle
+                                    .copyWith(color: AppColors.navy),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                'Publicadas en el periodo',
+                                style: AppTypography.cardDetail,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 12),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: AppColors.white,
-                      border: Border.all(color: AppColors.border),
-                      borderRadius: BorderRadius.circular(AppRadii.md),
-                    ),
+                  ).animate().fadeIn(duration: 360.ms).slideY(begin: 0.05),
+                  const SizedBox(height: 14),
+                  // Gráfico de barras semanal fl_chart: Botellas PET validadas
+                  PecoxSurfaceCard(
+                    padding: const EdgeInsets.all(18),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          '60 % de reutilización',
-                          style: AppTypography.cardTitle,
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Botellas PET validadas',
+                              style: AppTypography.cardTitle,
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.pointsCard,
+                                borderRadius:
+                                    BorderRadius.circular(AppRadii.pill),
+                              ),
+                              child: Text(
+                                '+28% vs sem. ant.',
+                                style: GoogleFonts.inter(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.green,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 4),
                         Text(
-                          '3 de 5 incidencias cerradas usaron una solución documentada.',
-                          style: AppTypography.boxBody,
+                          'Evolución semanal · Estación EST_PECOX_01',
+                          style: AppTypography.cardDetail,
                         ),
-                        const SizedBox(height: 12),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(4),
-                          child: const LinearProgressIndicator(
-                            value: 0.6,
-                            minHeight: 8,
-                            backgroundColor: AppColors.soft,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              AppColors.green,
+                        const SizedBox(height: 18),
+                        SizedBox(
+                          height: 165,
+                          child: BarChart(
+                            BarChartData(
+                              maxY: 160,
+                              alignment: BarChartAlignment.spaceAround,
+                              gridData: FlGridData(
+                                show: true,
+                                drawVerticalLine: false,
+                                horizontalInterval: 40,
+                                getDrawingHorizontalLine: (_) => const FlLine(
+                                  color: AppColors.borderLight,
+                                  strokeWidth: 1,
+                                ),
+                              ),
+                              borderData: FlBorderData(show: false),
+                              titlesData: FlTitlesData(
+                                topTitles: const AxisTitles(
+                                  sideTitles: SideTitles(showTitles: false),
+                                ),
+                                rightTitles: const AxisTitles(
+                                  sideTitles: SideTitles(showTitles: false),
+                                ),
+                                leftTitles: const AxisTitles(
+                                  sideTitles: SideTitles(showTitles: false),
+                                ),
+                                bottomTitles: AxisTitles(
+                                  sideTitles: SideTitles(
+                                    showTitles: true,
+                                    reservedSize: 28,
+                                    getTitlesWidget: (value, meta) {
+                                      const labels = [
+                                        'Sem 1',
+                                        'Sem 2',
+                                        'Sem 3',
+                                        'Sem 4',
+                                      ];
+                                      final idx = value.toInt();
+                                      if (idx < 0 || idx >= labels.length) {
+                                        return const SizedBox.shrink();
+                                      }
+                                      return Padding(
+                                        padding: const EdgeInsets.only(top: 8),
+                                        child: Text(
+                                          labels[idx],
+                                          style: GoogleFonts.inter(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.muted,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ),
+                              barGroups: [
+                                _buildBarGroup(0, 68),
+                                _buildBarGroup(1, 94),
+                                _buildBarGroup(2, 118),
+                                _buildBarGroup(3, 148),
+                              ],
                             ),
                           ),
                         ),
                       ],
                     ),
+                  )
+                      .animate()
+                      .fadeIn(delay: 90.ms, duration: 380.ms)
+                      .slideY(begin: 0.05),
+                  const SizedBox(height: 14),
+                  // Gráfico Donut fl_chart: Reutilización de conocimiento SECI
+                  PecoxSurfaceCard(
+                    padding: const EdgeInsets.all(18),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 96,
+                          height: 96,
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              PieChart(
+                                PieChartData(
+                                  sectionsSpace: 3,
+                                  centerSpaceRadius: 28,
+                                  sections: [
+                                    PieChartSectionData(
+                                      value: 60,
+                                      color: AppColors.green,
+                                      radius: 17,
+                                      showTitle: false,
+                                    ),
+                                    PieChartSectionData(
+                                      value: 40,
+                                      color: AppColors.borderLight,
+                                      radius: 15,
+                                      showTitle: false,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Text(
+                                '60%',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.navy,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Reutilización SECI',
+                                style: AppTypography.cardTitle,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '3 de 5 incidencias cerradas aplicaron una lección aprobada del SGC.',
+                                style: AppTypography.boxBody,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
                   const GcInfoBox(
                     title: '7 de 10 revisiones dentro del plazo',
                     body: 'Prioridad: revisar los 3 contenidos restantes.',
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
                   GcPillButton(
                     label: 'Preparar reporte del periodo',
+                    icon: LucideIcons.chartBar,
                     isPrimary: true,
                     onPressed: () => Navigator.of(context).pushNamed(
                       AppRoutes.gcStateReport,
@@ -680,41 +880,23 @@ class Gc06IndicatorsReportsScreen extends StatelessWidget {
       bottomNavigationBar: const GcTeamBottomNav(currentIndex: 4),
     );
   }
-}
 
-class _GcKpiCard extends StatelessWidget {
-  const _GcKpiCard({
-    required this.value,
-    required this.title,
-    required this.subtitle,
-  });
-
-  final String value;
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: AppColors.soft,
-        border: Border.all(color: AppColors.border),
-        borderRadius: BorderRadius.circular(AppRadii.md),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            value,
-            style: AppTypography.pageTitle.copyWith(color: AppColors.green),
+  static BarChartGroupData _buildBarGroup(int x, double y) {
+    return BarChartGroupData(
+      x: x,
+      barRods: [
+        BarChartRodData(
+          toY: y,
+          width: 26,
+          gradient: AppGradients.ecoWalletGradient,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+          backDrawRodData: BackgroundBarChartRodData(
+            show: true,
+            toY: 160,
+            color: AppColors.canvasBg,
           ),
-          const SizedBox(height: 8),
-          Text(title, style: AppTypography.boxTitle),
-          const SizedBox(height: 4),
-          Text(subtitle, style: AppTypography.cardDetail),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -733,16 +915,16 @@ class _GcFilterTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: isSelected ? AppColors.mint : AppColors.white,
-      borderRadius: BorderRadius.circular(AppRadii.sm),
+      color: isSelected ? AppColors.green : AppColors.white,
+      borderRadius: BorderRadius.circular(AppRadii.md),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadii.sm),
+        borderRadius: BorderRadius.circular(AppRadii.md),
         child: Container(
-          height: 40,
+          height: 42,
           decoration: BoxDecoration(
-            border: Border.all(color: AppColors.border),
-            borderRadius: BorderRadius.circular(AppRadii.sm),
+            border: isSelected ? null : Border.all(color: AppColors.border),
+            borderRadius: BorderRadius.circular(AppRadii.md),
           ),
           alignment: Alignment.center,
           child: Text(
