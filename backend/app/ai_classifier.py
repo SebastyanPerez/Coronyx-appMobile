@@ -1,26 +1,31 @@
 import asyncio
 import base64
-import gc
 import io
 import logging
+import math
 import threading
 from typing import Dict, List, Optional, Tuple
+import numpy as np
 from PIL import Image, ImageFilter, ImageStat
 from .schemas import WasteClassificationRequest, WasteClassificationResponse
 
 logger = logging.getLogger("pecox.ai")
 
-# Modelo Visión-Lenguaje Open-Set ligero (317 MB safetensors, ~160 MB RAM en inferencia)
+# Modelo Visión-Lenguaje Open-Set ligero (317 MB safetensors)
+# Ejecutado con motor matricial puro NumPy + Safetensors + Tokenizers (100% firmado y
+# compatible con Control Inteligente de Aplicaciones de Windows 11 sin DLLs bloqueadas de PyTorch).
 HF_MODEL_ID = "wkcn/TinyCLIP-ViT-39M-16-Text-19M-YFCC15M"
 
-# Conjunto abierto con Prompt Ensembling: 6 clases de materiales + 5 clases explícitas de rechazo (OOD)
+CLIP_MEAN = np.array([0.48145466, 0.4578275, 0.40821073], dtype=np.float32)
+CLIP_STD = np.array([0.26862954, 0.26130258, 0.27577711], dtype=np.float32)
+
 OPEN_SET_PROMPTS: List[Tuple[str, List[str]]] = [
     (
         "plastic_pet",
         [
-            "a disposable clear plastic PET water bottle",
-            "an empty transparent plastic soda or beverage bottle with plastic cap",
-            "a single-use crinkly clear plastic drink bottle",
+            "a disposable clear plastic PET water bottle on a table",
+            "an empty or partially filled transparent plastic mineral water bottle with cap",
+            "a single-use crinkly clear plastic soda or water bottle",
         ],
     ),
     (
@@ -93,67 +98,213 @@ OPEN_SET_PROMPTS: List[Tuple[str, List[str]]] = [
         "non_waste_object",
         [
             "a car, SUV, truck, motorcycle, bicycle, or vehicle",
-            "a laptop, phone, electronics, furniture, chair, or household appliance",
+            "a laptop, smartphone, keyboard, furniture, chair, or household appliance without bottles",
         ],
     ),
 ]
 
 _model_lock = threading.Lock()
-_clip_processor = None
-_clip_model = None
-_text_embeddings = None
+_vision_weights: Optional[Dict[str, np.ndarray]] = None
+_text_embeddings: Optional[np.ndarray] = None
 _logit_scale: float = 100.0
+
+
+def _layer_norm(x: np.ndarray, w: np.ndarray, b: np.ndarray, eps: float = 1e-5) -> np.ndarray:
+    mean = x.mean(axis=-1, keepdims=True)
+    var = ((x - mean) ** 2).mean(axis=-1, keepdims=True)
+    return (x - mean) / np.sqrt(var + eps) * w + b
+
+
+def _gelu(x: np.ndarray) -> np.ndarray:
+    # Aproximación polinómica de alta precisión equivalente a GELU exacta
+    return 0.5 * x * (1.0 + np.tanh(0.7978845608 * (x + 0.044715 * (x * x * x))))
+
+
+def _softmax(x: np.ndarray, axis: int = -1) -> np.ndarray:
+    shifted = x - np.max(x, axis=axis, keepdims=True)
+    exps = np.exp(shifted)
+    return exps / np.sum(exps, axis=axis, keepdims=True)
+
+
+def _transformer_block(
+    x: np.ndarray,
+    weights: Dict[str, np.ndarray],
+    prefix: str,
+    num_heads: int = 8,
+    causal_mask: Optional[np.ndarray] = None,
+) -> np.ndarray:
+    seq_len, hidden = x.shape
+    head_dim = hidden // num_heads
+    scale = 1.0 / math.sqrt(head_dim)
+
+    h = _layer_norm(
+        x,
+        weights[f"{prefix}.layer_norm1.weight"],
+        weights[f"{prefix}.layer_norm1.bias"],
+    )
+    q = h @ weights[f"{prefix}.self_attn.q_proj.weight"].T + weights[f"{prefix}.self_attn.q_proj.bias"]
+    k = h @ weights[f"{prefix}.self_attn.k_proj.weight"].T + weights[f"{prefix}.self_attn.k_proj.bias"]
+    v = h @ weights[f"{prefix}.self_attn.v_proj.weight"].T + weights[f"{prefix}.self_attn.v_proj.bias"]
+
+    q = q.reshape(seq_len, num_heads, head_dim).transpose(1, 0, 2)
+    k = k.reshape(seq_len, num_heads, head_dim).transpose(1, 0, 2)
+    v = v.reshape(seq_len, num_heads, head_dim).transpose(1, 0, 2)
+
+    scores = (q @ k.transpose(0, 2, 1)) * scale
+    if causal_mask is not None:
+        scores = scores + causal_mask
+    probs = _softmax(scores, axis=-1)
+
+    attn_out = (probs @ v).transpose(1, 0, 2).reshape(seq_len, hidden)
+    x = x + (
+        attn_out @ weights[f"{prefix}.self_attn.out_proj.weight"].T
+        + weights[f"{prefix}.self_attn.out_proj.bias"]
+    )
+
+    h2 = _layer_norm(
+        x,
+        weights[f"{prefix}.layer_norm2.weight"],
+        weights[f"{prefix}.layer_norm2.bias"],
+    )
+    fc1 = _gelu(h2 @ weights[f"{prefix}.mlp.fc1.weight"].T + weights[f"{prefix}.mlp.fc1.bias"])
+    fc2 = fc1 @ weights[f"{prefix}.mlp.fc2.weight"].T + weights[f"{prefix}.mlp.fc2.bias"]
+    return x + fc2
+
+
+def _preprocess_clip_image(img: Image.Image) -> np.ndarray:
+    w, h = img.size
+    if w < h:
+        new_w, new_h = 224, int(round(224 * h / w))
+    else:
+        new_h, new_w = 224, int(round(224 * w / h))
+    resized = img.resize((new_w, new_h), Image.Resampling.BICUBIC)
+    left = (new_w - 224) // 2
+    top = (new_h - 224) // 2
+    cropped = resized.crop((left, top, left + 224, top + 224))
+
+    arr = np.asarray(cropped, dtype=np.float32) / 255.0  # (224, 224, 3)
+    arr = (arr - CLIP_MEAN) / CLIP_STD
+    return arr.transpose(2, 0, 1)  # (3, 224, 224)
+
+
+def _encode_image_numpy(img: Image.Image, vw: Dict[str, np.ndarray]) -> np.ndarray:
+    chw = _preprocess_clip_image(img)  # (3, 224, 224)
+    # Extraer parches 16x16 -> (196, 768) equivalente exacto a Conv2d(3, 512, 16, 16)
+    patches = chw.reshape(3, 14, 16, 14, 16).transpose(1, 3, 0, 2, 4).reshape(196, 768)
+    patch_w = vw["vision_model.embeddings.patch_embedding.weight"].reshape(512, 768)
+    patch_emb = patches @ patch_w.T  # (196, 512)
+
+    cls_tok = vw["vision_model.embeddings.class_embedding"].reshape(1, 512)
+    x = np.concatenate([cls_tok, patch_emb], axis=0)  # (197, 512)
+    x = x + vw["vision_model.embeddings.position_embedding.weight"]
+    x = _layer_norm(
+        x,
+        vw["vision_model.pre_layrnorm.weight"],
+        vw["vision_model.pre_layrnorm.bias"],
+    )
+
+    for layer_idx in range(12):
+        x = _transformer_block(x, vw, f"vision_model.encoder.layers.{layer_idx}")
+
+    pooled = _layer_norm(
+        x[0:1],
+        vw["vision_model.post_layernorm.weight"],
+        vw["vision_model.post_layernorm.bias"],
+    )
+    feat = pooled @ vw["visual_projection.weight"].T  # (1, 512)
+    feat = feat / np.linalg.norm(feat, axis=-1, keepdims=True)
+    return feat
+
+
+def _encode_text_numpy(
+    ids: List[int], all_weights: Dict[str, np.ndarray]
+) -> np.ndarray:
+    ids_trunc = ids[:77]
+    seq_len = len(ids_trunc)
+    tok_emb = all_weights["text_model.embeddings.token_embedding.weight"][ids_trunc]
+    pos_emb = all_weights["text_model.embeddings.position_embedding.weight"][:seq_len]
+    x = tok_emb + pos_emb
+
+    causal = np.triu(np.full((seq_len, seq_len), -1e9, dtype=np.float32), k=1)
+    for layer_idx in range(6):
+        x = _transformer_block(
+            x,
+            all_weights,
+            f"text_model.encoder.layers.{layer_idx}",
+            causal_mask=causal,
+        )
+
+    eos_idx = int(np.argmax(ids_trunc))
+    pooled = _layer_norm(
+        x[eos_idx : eos_idx + 1],
+        all_weights["text_model.final_layer_norm.weight"],
+        all_weights["text_model.final_layer_norm.bias"],
+    )
+    feat = pooled @ all_weights["text_projection.weight"].T  # (1, 512)
+    feat = feat / np.linalg.norm(feat, axis=-1, keepdims=True)
+    return feat
 
 
 def load_trashnet_model() -> bool:
     """
-    Carga TinyCLIP (Open-Set Vision-Language), pre-calcula los embeddings L2 de las
-    11 categorías (envases reciclables + objetos no aptos) y libera el codificador de
-    texto de la RAM para reducir el consumo de memoria casi a la mitad en Railway.
+    Carga los 304 tensores de TinyCLIP directamente con `safetensors` + `numpy` +
+    `tokenizers` (sin depender de DLLs no firmadas de PyTorch como `shm.dll`).
     """
-    global _clip_processor, _clip_model, _text_embeddings, _logit_scale
-    if _clip_model is not None and _text_embeddings is not None:
+    global _vision_weights, _text_embeddings, _logit_scale
+    if _vision_weights is not None and _text_embeddings is not None:
         return True
 
     with _model_lock:
-        if _clip_model is not None and _text_embeddings is not None:
+        if _vision_weights is not None and _text_embeddings is not None:
             return True
         try:
-            import torch  # type: ignore
-            from transformers import CLIPModel, CLIPProcessor  # type: ignore
+            import os
+            from huggingface_hub import snapshot_download  # type: ignore
+            from safetensors import safe_open  # type: ignore
+            from tokenizers import Tokenizer  # type: ignore
 
-            logger.info("Cargando modelo Open-Set %s ...", HF_MODEL_ID)
-            processor = CLIPProcessor.from_pretrained(HF_MODEL_ID)
-            model = CLIPModel.from_pretrained(HF_MODEL_ID, use_safetensors=True)
-            model.eval()
-            torch.set_num_threads(min(4, max(1, (torch.get_num_threads() or 2))))
+            logger.info("Cargando modelo Open-Set %s (motor NumPy/Safetensors)...", HF_MODEL_ID)
+            try:
+                snap_dir = snapshot_download(
+                    HF_MODEL_ID,
+                    local_files_only=True,
+                    allow_patterns=["model.safetensors", "tokenizer.json", "config.json"],
+                )
+            except Exception:
+                snap_dir = snapshot_download(
+                    HF_MODEL_ID,
+                    allow_patterns=["model.safetensors", "tokenizer.json", "config.json"],
+                )
+
+            all_tensors: Dict[str, np.ndarray] = {}
+            with safe_open(
+                os.path.join(snap_dir, "model.safetensors"), framework="numpy"
+            ) as sf:
+                for key in sf.keys():
+                    all_tensors[key] = sf.get_tensor(key).astype(np.float32)
+
+            tokenizer = Tokenizer.from_file(os.path.join(snap_dir, "tokenizer.json"))
+            _logit_scale = float(np.exp(all_tensors["logit_scale"]).item())
 
             pooled_vectors = []
-            with torch.no_grad():
-                for _cat_key, prompts in OPEN_SET_PROMPTS:
-                    t_inp = processor(text=prompts, return_tensors="pt", padding=True)
-                    t_out = model.get_text_features(**t_inp)
-                    if not isinstance(t_out, torch.Tensor):
-                        t_out = (
-                            t_out.pooler_output
-                            if hasattr(t_out, "pooler_output")
-                            else t_out[0]
-                        )
-                    t_out = t_out / t_out.norm(dim=-1, keepdim=True)
-                    mean_vec = t_out.mean(dim=0, keepdim=True)
-                    mean_vec = mean_vec / mean_vec.norm(dim=-1, keepdim=True)
-                    pooled_vectors.append(mean_vec)
+            for _cat_key, prompts in OPEN_SET_PROMPTS:
+                prompt_vecs = [
+                    _encode_text_numpy(tokenizer.encode(p).ids, all_tensors)
+                    for p in prompts
+                ]
+                mean_vec = np.mean(np.concatenate(prompt_vecs, axis=0), axis=0, keepdims=True)
+                mean_vec = mean_vec / np.linalg.norm(mean_vec, axis=-1, keepdims=True)
+                pooled_vectors.append(mean_vec)
 
-                _text_embeddings = torch.cat(pooled_vectors, dim=0)
-                _logit_scale = float(model.logit_scale.exp().item())
+            _text_embeddings = np.concatenate(pooled_vectors, axis=0)
 
-            # Liberar el transformador de texto (ya pre-calculado) para ahorrar RAM
-            model.text_model = None
-            gc.collect()
-
-            _clip_processor = processor
-            _clip_model = model
-            logger.info("Modelo Open-Set %s listo en memoria.", HF_MODEL_ID)
+            # Conservar únicamente los pesos visuales en memoria (~155 MB RAM)
+            _vision_weights = {
+                k: v
+                for k, v in all_tensors.items()
+                if k.startswith("vision_model.") or k.startswith("visual_projection.")
+            }
+            logger.info("Modelo Open-Set %s listo en memoria (NumPy Engine).", HF_MODEL_ID)
             return True
         except Exception as exc:
             logger.warning("No se pudo cargar %s: %s", HF_MODEL_ID, exc)
@@ -161,14 +312,10 @@ def load_trashnet_model() -> bool:
 
 
 def is_trashnet_loaded() -> bool:
-    return _clip_model is not None and _text_embeddings is not None
+    return _vision_weights is not None and _text_embeddings is not None
 
 
 def evaluate_optical_quality(img: Image.Image) -> Tuple[str, float, float]:
-    """
-    Etapa 1: Filtro Óptico Anti-Fotos Opacas / Lente Cubierto.
-    Permite fotos de estudio con fondo blanco mientras rechaza capturas oscuras o borrosas.
-    """
     gray = img.convert("L").resize((256, 256))
     stat = ImageStat.Stat(gray)
     mean_luma = stat.mean[0]
@@ -192,11 +339,6 @@ def evaluate_optical_quality(img: Image.Image) -> Tuple[str, float, float]:
 
 
 def map_open_set_label(raw_label: str, confidence: float, non_waste_sum: float) -> Dict:
-    """
-    Mapea el resultado Open-Set + compuerta de calibración OOD:
-    - Si gana cualquier categoría `non_waste_*`, si `non_waste_sum >= 0.35`, o si
-      `confidence < 0.45`, rechaza explícitamente como `no_apto` (NUNCA asume PET).
-    """
     label = raw_label.lower().strip()
 
     non_waste_descriptions = {
@@ -232,9 +374,7 @@ def map_open_set_label(raw_label: str, confidence: float, non_waste_sum: float) 
             "recommendation": rec,
         }
 
-    # Compuerta de seguridad de calibración: si hay duda alta o probabilidad acumulada
-    # relevante de objeto no reciclable, jamás aprobar como PET.
-    if confidence < 0.45 or non_waste_sum >= 0.35:
+    if confidence < 0.45 or non_waste_sum >= 0.38:
         return {
             "raw_label": "no_apto",
             "detected_material": "Objeto no reconocido como envase apto",
@@ -247,7 +387,7 @@ def map_open_set_label(raw_label: str, confidence: float, non_waste_sum: float) 
         }
 
     if label == "plastic_pet":
-        if confidence < 0.55:
+        if confidence < 0.52:
             return {
                 "raw_label": "no_apto",
                 "detected_material": "Envase dudoso · Certeza insuficiente",
@@ -265,7 +405,7 @@ def map_open_set_label(raw_label: str, confidence: float, non_waste_sum: float) 
             "accepted_by_station": True,
             "recommendation": (
                 "Botella plástica PET aceptada por la estación PECOX (ficha MAT-PET-01). "
-                "Vacía todo el líquido y entrégala limpia para que el sensor HX711 valide su peso (12g – 28g)."
+                "Vacía todo el líquido que quede dentro y entrégala limpia en la estación."
             ),
         }
 
@@ -276,8 +416,8 @@ def map_open_set_label(raw_label: str, confidence: float, non_waste_sum: float) 
             "is_pet_500ml": False,
             "accepted_by_station": False,
             "recommendation": (
-                "Se identificó un artículo plástico distinto a una botella PET de bebida "
-                "(ej. bolsa, envase rígido o accesorio). La estación solo admite botellas PET de 500 ml."
+                "Se identificó un artículo plástico distinto a una botella PET de bebida. "
+                "La estación solo admite botellas PET de 500 ml."
             ),
         }
 
@@ -339,38 +479,24 @@ def map_open_set_label(raw_label: str, confidence: float, non_waste_sum: float) 
 
 
 def _run_open_set_sync(img: Image.Image) -> Optional[Tuple[str, float, float, str]]:
-    """Ejecuta el codificador visual de TinyCLIP contra los embeddings Open-Set."""
-    if not load_trashnet_model():
+    if not load_trashnet_model() or _vision_weights is None or _text_embeddings is None:
         return None
     try:
-        import torch  # type: ignore
+        image_features = _encode_image_numpy(img, _vision_weights)
+        logits = (image_features @ _text_embeddings.T)[0] * _logit_scale
+        probs = _softmax(logits, axis=-1)
 
-        inputs = _clip_processor(images=img, return_tensors="pt")
-        with torch.no_grad():
-            vision_outputs = _clip_model.vision_model(
-                pixel_values=inputs["pixel_values"]
-            )
-            pooled = vision_outputs[1]
-            image_features = _clip_model.visual_projection(pooled)
-            image_features = image_features / image_features.norm(dim=-1, keepdim=True)
+        idx = int(np.argmax(probs))
+        raw_label = OPEN_SET_PROMPTS[idx][0]
+        score = float(probs[idx])
+        non_waste_sum = float(probs[6:].sum())
 
-            logits = (image_features @ _text_embeddings.T)[0] * _logit_scale
-            probs = torch.nn.functional.softmax(logits, dim=-1)
-
-            top_prob, top_idx = torch.max(probs, dim=0)
-            idx = int(top_idx.item())
-            raw_label = OPEN_SET_PROMPTS[idx][0]
-            score = float(top_prob.item())
-
-            # Probabilidad acumulada de todas las categorías fuera de dominio (índices 6..10)
-            non_waste_sum = float(probs[6:].sum().item())
-
-            return (
-                raw_label,
-                score,
-                non_waste_sum,
-                f"Open-Set Vision-Language · {HF_MODEL_ID}",
-            )
+        return (
+            raw_label,
+            score,
+            non_waste_sum,
+            f"Open-Set Vision-Language · {HF_MODEL_ID}",
+        )
     except Exception as exc:
         logger.error("Error durante inferencia Open-Set CLIP: %s", exc)
         return None
@@ -383,7 +509,6 @@ async def _predict_with_hf(img: Image.Image) -> Optional[Tuple[str, float, float
 async def classify_waste(
     req: WasteClassificationRequest,
 ) -> WasteClassificationResponse:
-    # 1. Escenarios rápidos explícitos (solo si el usuario pulsa los botones de prueba guiada)
     if req.preset_scenario == "opaque":
         return WasteClassificationResponse(
             image_quality="OPACA_O_BAJA_LUZ",
@@ -423,7 +548,6 @@ async def classify_waste(
             **mapped,
         )
 
-    # 2. Clasificación REAL de cualquier imagen subida (JPG, PNG, WEBP, cámara)
     if req.image_base64:
         try:
             clean_b64 = req.image_base64.split(",")[-1]
@@ -490,7 +614,6 @@ async def classify_waste(
                 model_used=HF_MODEL_ID,
             )
 
-    # 3. Sin imagen ni escenario explícito: NUNCA asumir que es PET
     return WasteClassificationResponse(
         image_quality="OPACA_O_BAJA_LUZ",
         brightness_score=0.0,
