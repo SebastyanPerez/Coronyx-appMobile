@@ -638,7 +638,7 @@ class _P10MapScreenState extends State<P10MapScreen> {
                   children: [
                     TileLayer(
                       urlTemplate:
-                          'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
+                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                       userAgentPackageName: 'com.pecox.app',
                     ),
                     MarkerLayer(
